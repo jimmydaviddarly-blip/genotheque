@@ -4,6 +4,19 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.11.0 · 2026-12-06
+
+### Nouveau
+- **Fiche médicament.** Chaque médicament a désormais sa propre fiche : type (petite molécule, anticorps…), étape la plus avancée, autres noms, marques vendues en France avec le dernier avis de la HAS et l'autorisation européenne, gènes ciblés et ce qu'il leur fait (inhibe, bloque, active…), maladies traitées ou étudiées (autorisées d'abord), gènes qui changent son effet (CPIC et ClinPGx), alertes des agences (encadrés d'avertissement, retraits) et liens vers la base publique des médicaments, l'EMA, Open Targets, ChEMBL, DailyMed et ClinPGx. Pour un sel (« bosutinib monohydrate »), la fiche nomme la molécule active.
+- **Recherche de médicaments** : la recherche trouve un médicament par sa molécule (`imatinib`, `olaparib`) ou par une marque vendue en France (`Glivec`, `Doliprane`) et ouvre sa fiche. Un générique (« Paracetamol EG ») s'affiche sous le nom tapé. Le groupe passe en tête quand le nom est exact, et n'apparaît pas pour un gène ou une maladie.
+- Dans les listes de médicaments des fiches gène et maladie, le nom mène à la fiche médicament au lieu d'Open Targets.
+- 90 tests automatiques.
+
+### Corrigé
+- Le lien « lire l'avis » de la HAS n'apparaissait jamais depuis la 0.9.0.
+
+*English: a page for each medicine (targets, diseases, French brands, HAS and EMA, genes that change its effect, agency warnings), and search by molecule or French brand name.*
+
 ## 0.10.0 · 2026-12-06
 
 ### Nouveau

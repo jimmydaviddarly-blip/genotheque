@@ -20,7 +20,7 @@ document.addEventListener('pointermove', (e) => {
   el.style.setProperty('--mx', `${e.clientX - r.left}px`);
   el.style.setProperty('--my', `${e.clientY - r.top}px`);
 });
-import { bindCommon, renderSide, renderSearch, renderGene, renderVariant, renderDisease, renderFavs, renderSources } from './views.js';
+import { bindCommon, renderSide, renderSearch, renderGene, renderVariant, renderDisease, renderDrug, renderFavs, renderSources } from './views.js';
 import { renderHelp } from './help.js';
 import { renderAbout } from './about.js';
 import { t, appName } from './i18n.js';
@@ -40,6 +40,7 @@ const ROUTES = {
   gene: renderGene,
   variant: renderVariant,
   maladie: renderDisease,
+  medicament: renderDrug,
   explorer: renderExplore,
   famille: renderFamily,
   rares: renderRares,
@@ -50,7 +51,7 @@ const ROUTES = {
   favoris: renderFavs,
   sources: renderSources,
 };
-const TAB_OF = { '': 'recherche', gene: 'recherche', variant: 'recherche', maladie: 'recherche', explorer: 'explorer', famille: 'explorer', rares: 'explorer', orpha: 'explorer', cancers: 'explorer', favoris: 'favoris', sources: 'sources', aide: 'sources', apropos: 'sources' };
+const TAB_OF = { '': 'recherche', gene: 'recherche', variant: 'recherche', maladie: 'recherche', medicament: 'recherche', explorer: 'explorer', famille: 'explorer', rares: 'explorer', orpha: 'explorer', cancers: 'explorer', favoris: 'favoris', sources: 'sources', aide: 'sources', apropos: 'sources' };
 
 // Chaque page vue dans l'appli est marquée dans l'historique : le bouton Retour sait ainsi
 // s'il peut revenir en arrière sans quitter l'appli (arrivée par un lien partagé) et quel onglet allumer.
@@ -60,7 +61,7 @@ let lastTab = 'recherche';
 const tabHash = {};
 let pendingTab = null;
 // Les fiches gène, variant et maladie gardent l'onglet d'où on les a ouvertes (Explorer, Favoris…).
-const FICHES = ['gene', 'variant', 'maladie'];
+const FICHES = ['gene', 'variant', 'maladie', 'medicament'];
 
 function route() {
   const [kind = '', ...rest] = location.hash.replace(/^#\/?/, '').split('/');

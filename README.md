@@ -29,10 +29,12 @@ Tapez un nom de gène (BRCA1, ERBB2, CFTR), un variant (rs429358) ou une maladie
 | **Gène** | identité et position, protéine et fonction, structure 3D, lieu de la protéine dans la cellule, activité dans 54 tissus, partenaires et voies biologiques, variants classés, tolérance du gène aux variations, maladies liées, médicaments qui le ciblent, leurs marques en France, le dernier avis de la HAS et leur autorisation européenne, effet du gène sur les médicaments et associations publiées, notices américaines qui le citent | NCBI, Ensembl, HGNC, UniProt, AlphaFold, Human Protein Atlas, GTEx, STRING, Reactome, ClinVar, gnomAD v4, Open Targets, ClinGen, ChEMBL, BDPM, HAS, EMA, CPIC, ClinPGx, FDA |
 | **Variant** | fréquence dans neuf populations, interprétations et niveau de revue, scores prédictifs, associations avec des traits (p-valeur, article), associations avec des médicaments | gnomAD v4, ClinVar, AlphaMissense, REVEL, CADD, GWAS Catalog, ClinPGx |
 | **Maladie** | résumé, nom français, symptômes par fréquence, gènes en cause évalués par des experts, médicaments, essais cliniques (dont en France) | Wikipédia, Wikidata, HPO, ClinGen, Open Targets, ClinicalTrials.gov |
+| **Médicament** | type, étape la plus avancée, autres noms, marques en France, dernier avis de la HAS, autorisation européenne, gènes ciblés et action, maladies traitées ou étudiées, gènes qui changent son effet, alertes des agences | Open Targets (ChEMBL), BDPM, HAS, EMA, CPIC, ClinPGx |
 
 Et aussi :
 
 - **Explorer** : les familles de gènes (HGNC), les maladies rares par classification Orphanet, les cancers par zone du corps sur une silhouette.
+- **Recherche de médicaments** : par la molécule (`imatinib`) ou par une marque vendue en France (`Glivec`, `Doliprane`), qui mène à la fiche de la substance.
 - **Recherche par notation de mutation** : `BRCA1 c.68_69del`, `c.5266dupC`, `p.Cys61Gly`… retrouvent le variant (par ClinVar, VariantValidator et Ensembl).
 - **Aide à la saisie** : dictionnaire de 30 698 noms de gènes officiels embarqué, complétion pendant la frappe et correction des fautes (« erbb » propose ERBB2).
 - **Une explication simple** derrière chaque bouton « ? », pour lire une fiche sans être spécialiste.

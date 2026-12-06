@@ -3,6 +3,7 @@ import { suggest as suggestGenesLocal, preloadDictionary, completion } from './d
 import { drugKey, substanceKey } from './drugkey.js';
 import { SMR_LABEL, ASMR_LABEL, EMA_FLAGS } from './treatments.js';
 import { PGX_LEVEL, PGX_CATEGORY } from './clinpgx.js';
+import { DRUG_TYPE, ACTION, matchBrands } from './drugs.js';
 import { POPULATIONS, significance, GENE_TYPES, EFFECTS, VAR_TYPES, HELP, DISCLAIMER, stageLabel, trialPhase, reviewStars, scoreReading, byOrgan, tpmLevel, HPO_CATEGORIES, symptomFrequency, CLINGEN_CLASS, MOI } from './texts.js';
 import { groupCancers, isGenericDisease, strengthOf } from './cancers.js';
 import { cohortFrequencies, bestAllele } from './cohorts.js';
@@ -28,7 +29,7 @@ try {
   localStorage.removeItem('genes-favoris');
 } catch { /* stockage indisponible */ }
 // Les favoris viennent du stockage du téléphone : on ne garde que des entrées bien formées.
-const FAV_KINDS = ['gene', 'variant', 'maladie', 'orpha'];
+const FAV_KINDS = ['gene', 'variant', 'maladie', 'orpha', 'medicament'];
 function readFavs(key = FAV_KEY) {
   try {
     const list = JSON.parse(localStorage.getItem(key));
@@ -219,6 +220,7 @@ const EXAMPLES = [
   ['#/variant/rs334', 'rs334', 'variant'],
   ['#/maladie/MONDO_0009061', 'Mucoviscidose', 'maladie'],
   ['#/maladie/MONDO_0004975', 'Maladie d\'Alzheimer', 'maladie'],
+  ['#/medicament/CHEMBL941', 'Imatinib', 'médicament'],
 ];
 const SEARCH_HINT = 'BRCA1, rs429358, mucoviscidose…';
 
@@ -353,6 +355,40 @@ export const searchBox = (value = '') => `<label class="search"><span class="sr"
     </label>`;
 
 // Relie le champ de `root` à sa zone de résultats (.q-results). onQuery(q) est appelé à chaque recherche.
+// Médicaments pour la recherche : marques françaises d'abord (nom exact ou début du nom), puis molécules.
+const normQ = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+async function findDrugs(q) {
+  const [hits, brands] = await Promise.all([
+    api.suggestDrugs(q).catch(() => []),
+    api.bdpm().then((b) => matchBrands(b, q)).catch(() => []),
+  ]);
+  const viaBrand = (await Promise.all(brands.map(async (b) => {
+    const h = (await api.suggestDrugs(b.key.toLowerCase(), 1).catch(() => []))[0];
+    return h && { ...h, brand: b.brand };
+  }))).filter(Boolean);
+  const seen = new Set();
+  const out = [];
+  const n = normQ(q);
+  // Molécules : seulement celles dont un mot du nom commence par ce que l'on tape (sinon « BRCA1 » sortirait l'olaparib).
+  const named = hits.filter((h) => ` ${normQ(h.name)}`.includes(` ${n}`));
+  const exactMol = named.filter((h) => normQ(h.name) === n);
+  const exactBrand = viaBrand.filter((b) => normQ(b.brand) === n);
+  const rest = [...named.filter((h) => !exactMol.includes(h)), ...viaBrand.filter((b) => !exactBrand.includes(b))];
+  for (const x of [...exactBrand, ...exactMol, ...rest]) {
+    if (seen.has(x.id)) continue;
+    seen.add(x.id);
+    const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+    // Un générique (« PARACETAMOL EG ») se montre sous le nom français de la substance, sans le laboratoire.
+    const generic = x.brand && normQ(x.brand).startsWith(`${n} `);
+    out.push(generic
+      ? { id: x.id, title: q.trim().charAt(0).toUpperCase() + q.trim().slice(1).toLowerCase(), sub: `${cap(x.name)} · ${t('nom en France')}`, exact: true }
+      : x.brand
+      ? { id: x.id, title: cap(x.brand), sub: `${cap(x.name)} · ${t('marque vendue en France')}`, exact: normQ(x.brand) === n }
+      : { id: x.id, title: cap(x.name), sub: t('Médicament'), exact: normQ(x.name) === n });
+  }
+  return out.slice(0, 5);
+}
+
 export function bindSearch(root, onQuery = () => {}) {
   const input = root.querySelector('.q');
   const box = root.querySelector('.q-results');
@@ -387,7 +423,7 @@ export function bindSearch(root, onQuery = () => {}) {
     const diseases = `<div class="r-dis"><p class="kicker">${t('Maladies')}</p>${LOADING}</div>`;
     // Pour un mot de cancer, un raccourci vers les cancers classés par zone du corps.
     const toBody = general && CANCER_WORD.test(q) ? `<a class="open-fiche" href="#/cancers">${t('Explorer les cancers par zone du corps')} ›</a>` : '';
-    box.innerHTML = toBody + (general ? diseases + genes : genes + diseases);
+    box.innerHTML = toBody + (general ? diseases + genes : genes + diseases) + '<div class="r-drugs"></div>';
     const list = (items, href, empty) => (items.length
       ? `<ul class="hits">${items.map((x) => `<li><a href="${href(x)}"><strong>${esc(x.title)}</strong>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</a></li>`).join('')}</ul>`
       : `<p class="muted">${empty}</p>`);
@@ -405,6 +441,15 @@ export function bindSearch(root, onQuery = () => {}) {
     api.suggestDiseases(q)
       .then((d) => put('.r-dis', t('Maladies'), list(d.map((x) => ({ ...x, title: x.name, sub: x.detail })), (x) => `#/maladie/${encodeURIComponent(x.id)}`, t('Aucune maladie trouvée.'))))
       .catch(() => put('.r-dis', t('Maladies'), unavailable(t('Wikidata et Open Targets'))));
+    // Médicaments : par la molécule (Open Targets) ou par une marque vendue en France (BDPM, embarquée).
+    // Le groupe n'apparaît que s'il trouve quelque chose ; il passe en tête si le nom tapé est exact.
+    findDrugs(q).then((items) => {
+      if (my !== token || !items.length) return;
+      const el = box.querySelector('.r-drugs');
+      if (!el) return;
+      el.innerHTML = `<p class="kicker">${t('Médicaments')}</p>${list(items, (x) => `#/medicament/${encodeURIComponent(x.id)}`, '')}`;
+      if (items.some((x) => x.exact)) box.prepend(el);
+    }).catch(() => {});
   };
   // Complétion dans le champ : la fin du nom de gène s'affiche en gris après le curseur.
   // Tab, flèche droite ou le bouton à droite du champ l'acceptent.
@@ -672,7 +717,7 @@ function hasLine(h) {
   const [date, motif, smr, asmr, page, , brand] = h;
   const [level, cond] = smr.split(' ');
   const parts = [t(SMR_LABEL[level] || smr) + (cond ? ` (${t('conditionnel')})` : ''), asmr && t(ASMR_LABEL[asmr])].filter(Boolean).join(', ');
-  const link = /^[pc]_d+$/.test(page) ? ` · <a href="https://www.has-sante.fr/jcms/${page}" target="_blank" rel="noopener">${t("lire l'avis")}</a>` : '';
+  const link = /^[pc]_\d+$/.test(page) ? ` · <a href="https://www.has-sante.fr/jcms/${page}" target="_blank" rel="noopener">${t("lire l'avis")}</a>` : '';
   return `<small class="fr-has">${t('Dernier avis de la HAS ({brand}, {date}, {motif}) :', { brand: esc(capWord(brand)), date: frDate(date), motif: esc(t(HAS_MOTIF[motif] || motif).toLowerCase()) })} ${parts}${link}</small>`;
 }
 
@@ -683,7 +728,7 @@ function drugList(rows) {
   const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase();
   const item = (r) => {
     const st = stageLabel(r.stage);
-    return `<li><div class="drug-row"><span><a class="drug-name" href="https://platform.opentargets.org/drug/${esc(encodeURIComponent(r.id))}" target="_blank" rel="noopener"><strong>${esc(cap(r.name))}</strong></a>${r.mechanism ? `<small>${enNoteHtml()} ${esc(r.mechanism)}</small>` : ''}${frenchBrands(r.france)}${hasLine(r.has)}${europeLine(r.europe)}</span><span class="tag ${st.tone}">${esc(st.label)}</span></div></li>`;
+    return `<li><div class="drug-row"><span><a class="drug-name" href="#/medicament/${esc(encodeURIComponent(r.id))}"><strong>${esc(cap(r.name))}</strong></a>${r.mechanism ? `<small>${enNoteHtml()} ${esc(r.mechanism)}</small>` : ''}${frenchBrands(r.france)}${hasLine(r.has)}${europeLine(r.europe)}</span><span class="tag ${st.tone}">${esc(st.label)}</span></div></li>`;
   };
   return `<p class="muted small">${drugCount(rows.length, approved)}${sold ? ` ${tn(sold, 'Un est commercialisé en France, pour cette maladie ou pour une autre.', '{n} sont commercialisés en France, pour cette maladie ou pour une autre.', { n: nf.format(sold) })}` : ''}</p>
     ${rows.frDate ? `<p class="muted small">${t('Noms en France : base de données publique des médicaments, données du {date}, sans approbation de l\'ANSM, de la HAS ni de l\'Assurance maladie.', { date: frDate(rows.frDate) })}</p>` : ''}
@@ -1252,10 +1297,158 @@ export async function renderDisease(app, id) {
   load('d-trials', 'ClinicalTrials.gov', api.trials(d.name), trialList, my);
 }
 
+// ---------- Fiche médicament ----------
+
+const capName = (s) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : '');
+const MAX_SYNONYMS = 8;
+
+// Ce que la molécule fait à ses cibles : une ligne par mécanisme, chaque gène ciblé mène à sa fiche.
+function mechanismBlock(list) {
+  if (!list.length) return `<p class="muted">${t('Mode d\'action non renseigné.')}</p>`;
+  return `<ul class="drugs">${list.map((m) => `<li><div class="drug-row"><span><strong>${enNoteHtml()} ${esc(m.text)}</strong>
+    ${m.targets.length ? `<small>${t('Gène ciblé :')} ${m.targets.map((x) => `<a href="#/gene/${encodeURIComponent(x.symbol)}">${esc(x.symbol)}</a>`).join(', ')}</small>` : ''}</span>
+    ${m.action ? `<span class="tag info">${esc(t(ACTION[m.action] || m.action.toLowerCase()))}</span>` : ''}</div></li>`).join('')}</ul>`;
+}
+
+function indicationBlock(list) {
+  if (!list.length) return `<p class="muted">${t('Aucune maladie renseignée.')}</p>`;
+  const approved = list.filter((r) => /APPROVAL|PHASE_4/.test(r.stage)).length;
+  const item = (r) => {
+    const st = stageLabel(r.stage);
+    return `<li><div class="drug-row"><span><a class="drug-name" href="#/maladie/${encodeURIComponent(r.id)}"><strong>${esc(r.name.charAt(0).toUpperCase() + r.name.slice(1))}</strong></a></span><span class="tag ${st.tone}">${esc(st.label)}</span></div></li>`;
+  };
+  return `<p class="muted small">${esc(tn(list.length, 'Une maladie, autorisée ou en essai.', '{n} maladies, autorisées ou en essai.', { n: nf.format(list.length) }))} ${approved ? esc(tn(approved, 'Autorisé pour une.', 'Autorisé pour {n} d\'entre elles.', { n: nf.format(approved) })) : ''}</p>
+    <ul class="drugs">${list.slice(0, DRUGS_SHOWN).map(item).join('')}</ul>
+    ${list.length > DRUGS_SHOWN ? `<details class="more"><summary>${seeMore(list.length - DRUGS_SHOWN)}</summary><ul class="drugs">${list.slice(DRUGS_SHOWN).map(item).join('')}</ul></details>` : ''}
+    <p class="muted small">${t('Noms des maladies en anglais, comme dans Open Targets. Une autorisation peut ne valoir que dans certains pays.')}</p>`;
+}
+
+// Marques vendues en France, dernier avis de la HAS et autorisation européenne, réunis.
+function franceBlock(rows) {
+  const r = rows[0];
+  if (!r) return '';
+  const parts = [
+    r.france?.length ? frenchBrands(r.france, 12) : `<small>${t('Aucune marque commercialisée en France trouvée sous ce nom.')}</small>`,
+    hasLine(r.has),
+    europeLine(r.europe),
+  ].filter(Boolean).join('');
+  return `<div class="drug-fr">${parts}</div>
+    ${rows.frDate ? `<p class="muted small">${t('Noms en France : base de données publique des médicaments, données du {date}, sans approbation de l\'ANSM, de la HAS ni de l\'Assurance maladie.', { date: frDate(rows.frDate) })}</p>` : ''}
+    ${r.has ? `<p class="muted small">${t('Un avis de la HAS porte sur une indication précise, qui n\'est pas forcément cette maladie : il dit si le médicament apporte un bénéfice et peut être remboursé, pas s\'il convient à une personne.')}</p>` : ''}
+    ${rows.euDate && r.europe ? `<p class="muted small">${t('Europe : Agence européenne des médicaments (EMA), données du {date}.', { date: frDate(rows.euDate) })}</p>` : ''}`;
+}
+
+// Gènes qui changent l'effet de ce médicament : recommandations du CPIC et associations fortes de ClinPGx.
+function drugGenesBlock(cpic, clinpgx, names) {
+  const want = new Set(names.map((n) => drugKey(n)).filter(Boolean));
+  const match = (drug) => want.has(drugKey(drug));
+  const genes = new Map();
+  for (const [gene, pairs] of Object.entries(cpic?.genes || {})) {
+    for (const [drug, level] of pairs) if (match(drug)) genes.set(gene, { gene, cpic: level, clin: genes.get(gene)?.clin || null });
+  }
+  for (const [gene, list] of Object.entries(clinpgx?.genes || {})) {
+    const best = list.find((e) => e[4].some(match));
+    if (best) genes.set(gene, { gene, cpic: genes.get(gene)?.cpic || null, clin: best[2] });
+  }
+  const rows = [...genes.values()].sort((a, b) => (a.cpic || 'Z').localeCompare(b.cpic || 'Z') || (a.clin || 'Z').localeCompare(b.clin || 'Z') || a.gene.localeCompare(b.gene));
+  if (!rows.length) return '';
+  const item = (g) => {
+    const tags = [g.cpic && `<span class="tag ${CPIC_LEVEL[g.cpic]?.[1] || 'none'}">${esc(t(CPIC_LEVEL[g.cpic]?.[0] || g.cpic))}</span>`,
+      g.clin && !g.cpic && `<span class="tag ${PGX_LEVEL[g.clin]?.[1] || 'none'}">${esc(t(PGX_LEVEL[g.clin]?.[0] || g.clin))}</span>`].filter(Boolean).join(' ');
+    return `<li><div class="drug-row"><span><a class="drug-name" href="#/gene/${encodeURIComponent(g.gene)}"><strong>${esc(g.gene)}</strong></a><small>${[g.cpic && 'CPIC', g.clin && 'ClinPGx'].filter(Boolean).join(' · ')}</small></span>${tags}</div></li>`;
+  };
+  return `<p class="prose">${esc(tn(rows.length, 'Les variants d\'un gène changent la façon dont le corps réagit à ce médicament.', 'Les variants de {n} gènes changent la façon dont le corps réagit à ce médicament.', { n: nf.format(rows.length) }))}</p>
+    <ul class="drugs">${rows.map(item).join('')}</ul>
+    <p class="muted small">${t('Le détail (variants, effet, niveau de preuve) est sur la fiche de chaque gène. Seul un médecin peut adapter un traitement, après un test génétique prescrit.')}</p>`;
+}
+
+const WARNING = { 'Black Box Warning': 'Encadré d\'avertissement (notice américaine)', Withdrawn: 'Retiré du marché' };
+
+function warningBlock(list) {
+  if (!list.length) return '';
+  const groups = new Map();
+  for (const w of list) {
+    const k = `${w.type}|${w.country}|${w.year || ''}`;
+    if (!groups.has(k)) groups.set(k, { ...w, toxicities: new Set() });
+    if (w.toxicity) groups.get(k).toxicities.add(w.toxicity);
+  }
+  return `<ul class="drugs">${[...groups.values()].map((g) => `<li><div class="drug-row"><span><strong>${esc(t(WARNING[g.type] || g.type))}</strong>
+    <small>${[g.country && esc(g.country), g.year && esc(String(g.year)), g.toxicities.size && `${enNoteHtml()} ${esc([...g.toxicities].join(', '))}`].filter(Boolean).join(' · ')}</small></span></div></li>`).join('')}</ul>
+    <p class="muted small">${t('Alertes relevées par ChEMBL dans les décisions des agences. Elles ne remplacent pas la notice du médicament.')}</p>`;
+}
+
+export async function renderDrug(app, id) {
+  const my = begin();
+  app.innerHTML = LOADING;
+  let d;
+  try {
+    d = await api.drugInfo(id);
+  } catch {
+    if (stale(my)) return;
+    app.innerHTML = `<div class="page">${unavailable('Open Targets')}</div>`;
+    return;
+  }
+  if (stale(my)) return;
+  if (!d) {
+    app.innerHTML = `<div class="page"><p class="muted">${esc(t('Médicament introuvable ({id}).', { id }))}</p><a href="#/">${t('Retour à la recherche')}</a></div>`;
+    return;
+  }
+  const title = capName(d.name);
+  const type = DRUG_TYPE[d.type] ? t(DRUG_TYPE[d.type]) : d.type;
+  const st = d.stage ? stageLabel(d.stage) : null;
+  const shown = d.synonyms.slice(0, MAX_SYNONYMS).map(capName);
+  app.innerHTML = `<div class="page">
+    ${pageHead({ kind: 'medicament', id: d.id, label: 'Médicament', title, subtitle: type })}
+    <section class="card">
+      <header class="card-head"><h2>${t('En bref')}</h2><button class="help-btn" aria-label="${t('Explication')}" data-help="drug">?</button></header>
+      <p class="help" id="help-drug" hidden>${esc(t(HELP.drug))}</p>
+      <dl class="facts">
+        <dt>${t('Type')}</dt><dd>${esc(type)}</dd>
+        ${st ? `<dt>${t('Étape la plus avancée')}</dt><dd><span class="tag ${st.tone}">${esc(st.label)}</span></dd>` : ''}
+        ${d.parent ? `<dt>${t('Molécule active')}</dt><dd><a href="#/medicament/${encodeURIComponent(d.parent.id)}">${esc(capName(d.parent.name))}</a> <small>${t('(ce nom désigne une forme de sel)')}</small></dd>` : ''}
+        ${shown.length ? `<dt>${t('Autres noms')}</dt><dd>${esc(shown.join(', '))}${d.synonyms.length > MAX_SYNONYMS ? ` ${esc(t('et {n} autres', { n: nf.format(d.synonyms.length - MAX_SYNONYMS) }))}` : ''}</dd>` : ''}
+        <dt>ChEMBL</dt><dd><code>${esc(d.id)}</code></dd>
+      </dl>
+      <p class="source">${t('Source :')} Open Targets Platform (ChEMBL)</p>
+    </section>
+    ${section('m-fr', 'En France et en Europe', '', 'Base de données publique des médicaments, avis de la HAS ; Agence européenne des médicaments')}
+    <section class="card">
+      <header class="card-head"><h2>${t('Comment il agit')}</h2></header>
+      ${mechanismBlock(d.mechanisms)}
+      <p class="source">${t('Source :')} Open Targets Platform (ChEMBL)</p>
+    </section>
+    <section class="card">
+      <header class="card-head"><h2>${t('Maladies traitées ou étudiées')}</h2><button class="help-btn" aria-label="${t('Explication')}" data-help="drugInd">?</button></header>
+      <p class="help" id="help-drugInd" hidden>${esc(t(HELP.drugsDisease))}</p>
+      ${indicationBlock(d.indications)}
+      <p class="source">${t('Source :')} Open Targets Platform (ChEMBL)</p>
+    </section>
+    ${section('m-pgx', 'Gènes qui changent son effet', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0 ; ClinPGx (clinpgx.org), CC BY-SA 4.0')}
+    ${d.warnings.length ? `<section class="card"><header class="card-head"><h2>${t('Alertes des agences')}</h2></header>${warningBlock(d.warnings)}<p class="source">${t('Source :')} Open Targets Platform (ChEMBL)</p></section>` : ''}
+    ${section('m-links', 'Aller plus loin', '', '')}
+  </div>`;
+  const names = [d.name, d.parent?.name].filter(Boolean);
+  const enriched = withFrenchDrugs(Promise.resolve([{ id: d.id, name: d.parent?.name || d.name }]));
+  loadOptional('m-fr', enriched, franceBlock, my);
+  loadOptional('m-pgx', Promise.all([api.cpic().catch(() => null), api.clinpgxGenes().catch(() => null)]), ([c, cp]) => drugGenesBlock(c, cp, names), my);
+  enriched.catch(() => [{}]).then((rows) => {
+    const r = rows[0] || {};
+    const cis = r.france?.[0]?.[1];
+    fill('m-links', links([
+      ['Base de données publique des médicaments', cis && `${BDPM_FICHE}${Number(cis)}`],
+      ['Agence européenne des médicaments (rapport européen)', r.europe && `https://www.ema.europa.eu/en/medicines/human/EPAR/${r.europe[3]}`],
+      ['Open Targets', `https://platform.opentargets.org/drug/${encodeURIComponent(d.id)}`],
+      ['ChEMBL', `https://www.ebi.ac.uk/chembl/explore/compound/${encodeURIComponent(d.id)}`],
+      ['Notices américaines (DailyMed)', `https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=${encodeURIComponent(d.name.toLowerCase())}`],
+      ['ClinPGx', `https://www.clinpgx.org/search?query=${encodeURIComponent(d.name.toLowerCase())}`],
+    ]), my);
+  });
+}
+
 // ---------- Favoris et sources ----------
 
-const KIND_HREF = { gene: 'gene', variant: 'variant', maladie: 'maladie', orpha: 'orpha' };
-const KIND_LABEL = { gene: 'Gène', variant: 'Variant', maladie: 'Maladie', orpha: 'Maladie rare' };
+const KIND_HREF = { gene: 'gene', variant: 'variant', maladie: 'maladie', orpha: 'orpha', medicament: 'medicament' };
+const KIND_LABEL = { gene: 'Gène', variant: 'Variant', maladie: 'Maladie', orpha: 'Maladie rare', medicament: 'Médicament' };
 
 // ---------- Panneau latéral (grand écran, piste B) ----------
 

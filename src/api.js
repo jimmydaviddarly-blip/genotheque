@@ -6,6 +6,7 @@ import { splitNotation, pickTranscripts, clinvarCandidates, rsByClinvarId, rsFro
 import { readConstraint } from './constraint.js';
 import { readAtlas } from './atlas.js';
 import { substanceKey } from './drugkey.js';
+import { readDrug, readDrugSearch } from './drugs.js';
 
 const memo = new Map();
 
@@ -452,6 +453,26 @@ export async function diseaseDrugs(id) {
 export async function targetDrugs(ensemblId) {
   const d = await graphql(OT, `query($id:String!){ target(ensemblId:$id){ drugAndClinicalCandidates{ ${DRUG_FIELDS} } } }`, { id: ensemblId });
   return drugRows(d.data?.target?.drugAndClinicalCandidates);
+}
+
+// ---------- Fiche d'un médicament (Open Targets, données ChEMBL) ----------
+
+const DRUG_QUERY = `query($id:String!){ drug(chemblId:$id){ id name drugType maximumClinicalStage
+  synonyms{ label source } tradeNames{ label source } parentMolecule{ id name }
+  mechanismsOfAction{ rows{ mechanismOfAction actionType targets{ id approvedSymbol } } }
+  indications{ count rows{ maxClinicalStage disease{ id name } } }
+  drugWarnings{ warningType toxicityClass country year } } }`;
+
+export async function drugInfo(chemblId) {
+  if (!/^CHEMBL\d+$/.test(chemblId)) return null;
+  return readDrug(await graphql(OT, DRUG_QUERY, { id: chemblId }));
+}
+
+// Médicaments dont le nom ressemble à ce que l'on tape. Un nom français en « -e » (« imatinibe ») est retenté sans.
+export async function suggestDrugs(q, max = 4) {
+  const search = async (s) => readDrugSearch(await graphql(OT, 'query($q:String!){ search(queryString:$q, entityNames:["drug"], page:{index:0,size:8}){ hits{ id name } } }', { q: s }), max);
+  const hits = await search(q);
+  return hits.length || !/e$/i.test(q.trim()) ? hits : search(q.trim().slice(0, -1));
 }
 
 // Essais qui recrutent en ce moment (ClinicalTrials.gov), dans le monde et en France.
