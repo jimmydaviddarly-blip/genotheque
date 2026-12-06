@@ -4,6 +4,15 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.12.0 · 2026-12-06
+
+### Nouveau
+- **Mutations dans les tumeurs (cBioPortal, données TCGA PanCancer Atlas).** Sur la fiche d'un gène, la part des tumeurs qui portent une mutation de ce gène dans 32 types de cancer (10 443 tumeurs séquencées), en barres, puis les mutations les plus vues en part des tumeurs mutées. Une mutation que CIViC relie à un numéro rs mène à la fiche du variant (BRAF V600E vers rs113488022). Un rappel dit que ces mutations sont apparues dans la tumeur et ne disent rien d'un risque héréditaire. Lu en direct.
+- **Preuves cliniques dans les cancers (CIViC, domaine public CC0).** Sur la fiche d'un gène, « Variants étudiés dans les cancers » ; sur la fiche d'un variant, « Ce variant dans les cancers ». Chaque preuve donne le variant, le cancer, le traitement éventuel, l'effet (sensibilité ou résistance au traitement, aide au diagnostic, évolution, prédisposition), l'origine (dans la tumeur ou héritée) et le niveau (validé, essai clinique, cas rapportés), avec un lien vers la preuve. Les niveaux laboratoire et déduction ne sont pas repris. Données embarquées, mises à jour avec les autres.
+- 31 bases citées ; 98 tests automatiques.
+
+*English: tumour mutation frequencies across 32 cancers (cBioPortal, TCGA) and clinical evidence on cancer variants (CIViC) on gene and variant pages.*
+
 ## 0.11.0 · 2026-12-06
 
 ### Nouveau

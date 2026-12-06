@@ -7,6 +7,7 @@ import { readConstraint } from './constraint.js';
 import { readAtlas } from './atlas.js';
 import { substanceKey } from './drugkey.js';
 import { readDrug, readDrugSearch } from './drugs.js';
+import { readMutations, profileIds } from './tcga.js';
 
 const memo = new Map();
 
@@ -563,6 +564,18 @@ export const clinpgxGenes = () => local('clinpgx_genes.json');
 export const clinpgxRs = () => local('clinpgx_rs.json');
 export const civicGenes = () => local('civic_genes.json');
 export const civicRs = () => local('civic_rs.json');
+
+// Mutations d'un gène dans les 32 cancers du TCGA (PanCancer Atlas), via l'API de cBioPortal.
+export async function tcgaMutations(entrez) {
+  if (!/^\d{1,9}$/.test(String(entrez || ''))) return null;
+  const list = await getJSON('https://www.cbioportal.org/api/mutations/fetch?projection=SUMMARY', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ molecularProfileIds: profileIds(), entrezGeneIds: [Number(entrez)] }),
+    timeout: 30000,
+  });
+  return readMutations(list);
+}
 
 // Notices américaines (FDA, via openFDA, domaine public) qui citent le gène dans leur section de pharmacogénomique,
 // leurs indications ou leur encadré d'avertissement. On ne demande que le décompte par médicament (réponse légère).

@@ -291,6 +291,11 @@ h3 .big { font-size: 1.3rem; color: var(--accent); }
 .drug-row .tag { flex: none; max-width: 45%; text-align: center; }
 .drug-name { color: var(--ink); text-decoration: none; }
 .fr-brands a, .eu-ema a, .fr-has a { color: var(--accent); }
+.tcga { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; }
+.tcga li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(40px, 1fr) 3.2rem; align-items: center; gap: 10px; font-size: 0.9rem; }
+.tcga li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcga-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.tcga-top { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .drug-fr { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .drug-fr small { color: var(--ink-2); font-size: 0.875rem; line-height: 1.5; }
 

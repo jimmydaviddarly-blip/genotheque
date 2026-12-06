@@ -26,8 +26,8 @@ Tapez un nom de gène (BRCA1, ERBB2, CFTR), un variant (rs429358) ou une maladie
 
 | Fiche | Ce qu'on y trouve | D'où ça vient |
 |---|---|---|
-| **Gène** | identité et position, protéine et fonction, structure 3D, lieu de la protéine dans la cellule, activité dans 54 tissus, partenaires et voies biologiques, variants classés, tolérance du gène aux variations, maladies liées, médicaments qui le ciblent, leurs marques en France, le dernier avis de la HAS et leur autorisation européenne, effet du gène sur les médicaments et associations publiées, notices américaines qui le citent | NCBI, Ensembl, HGNC, UniProt, AlphaFold, Human Protein Atlas, GTEx, STRING, Reactome, ClinVar, gnomAD v4, Open Targets, ClinGen, ChEMBL, BDPM, HAS, EMA, CPIC, ClinPGx, FDA |
-| **Variant** | fréquence dans neuf populations, interprétations et niveau de revue, scores prédictifs, associations avec des traits (p-valeur, article), associations avec des médicaments | gnomAD v4, ClinVar, AlphaMissense, REVEL, CADD, GWAS Catalog, ClinPGx |
+| **Gène** | identité et position, protéine et fonction, structure 3D, lieu de la protéine dans la cellule, activité dans 54 tissus, partenaires et voies biologiques, variants classés, tolérance du gène aux variations, maladies liées, médicaments qui le ciblent, leurs marques en France, le dernier avis de la HAS et leur autorisation européenne, effet du gène sur les médicaments et associations publiées, notices américaines qui le citent, mutations dans les tumeurs de 32 cancers, preuves cliniques dans les cancers | NCBI, Ensembl, HGNC, UniProt, AlphaFold, Human Protein Atlas, GTEx, STRING, Reactome, ClinVar, gnomAD v4, Open Targets, ClinGen, ChEMBL, BDPM, HAS, EMA, CPIC, ClinPGx, FDA, cBioPortal, CIViC |
+| **Variant** | fréquence dans neuf populations, interprétations et niveau de revue, scores prédictifs, associations avec des traits (p-valeur, article), associations avec des médicaments, preuves cliniques dans les cancers | gnomAD v4, ClinVar, AlphaMissense, REVEL, CADD, GWAS Catalog, ClinPGx, CIViC |
 | **Maladie** | résumé, nom français, symptômes par fréquence, gènes en cause évalués par des experts, médicaments, essais cliniques (dont en France) | Wikipédia, Wikidata, HPO, ClinGen, Open Targets, ClinicalTrials.gov |
 | **Médicament** | type, étape la plus avancée, autres noms, marques en France, dernier avis de la HAS, autorisation européenne, gènes ciblés et action, maladies traitées ou étudiées, gènes qui changent son effet, alertes des agences | Open Targets (ChEMBL), BDPM, HAS, EMA, CPIC, ClinPGx |
 
@@ -96,6 +96,8 @@ Les données restent la propriété de leurs producteurs. Génothèque les affic
 | CPIC | Clinical Pharmacogenetics Implementation Consortium | CC0 |
 | ClinPGx (ex-PharmGKB) | Université Stanford | CC BY-SA 4.0 |
 | Notices des médicaments américains (openFDA) | Food and Drug Administration (États-Unis) | Domaine public |
+| Mutations des tumeurs (cBioPortal, TCGA PanCancer Atlas) | Memorial Sloan Kettering et partenaires, National Cancer Institute | Accès libre, citation demandée |
+| CIViC (variants dans les cancers) | Université Washington à Saint-Louis | Domaine public CC0 |
 | Human Phenotype Ontology | Jackson Laboratory et Monarch Initiative | Libre, citation et version demandées |
 | ClinGen | Clinical Genome Resource, NIH | CC0, attribution demandée |
 | STRING | Consortium STRING | CC BY 4.0 |
@@ -107,7 +109,7 @@ Les données restent la propriété de leurs producteurs. Génothèque les affic
 | Orphanet (Orphadata) | Inserm | CC BY 4.0 |
 | HGNC | HUGO Gene Nomenclature Committee | CC0 |
 
-Les classifications Orphanet, les familles HGNC, le dictionnaire des noms de gènes, les traductions françaises de la HPO, les évaluations ClinGen, la table CPIC et un extrait de la base des médicaments sont intégrés à l'appli (dossier `public/data`). Tout le reste est lu en direct.
+Les classifications Orphanet, les familles HGNC, le dictionnaire des noms de gènes, les traductions françaises de la HPO, les évaluations ClinGen, la table CPIC, les preuves de CIViC et un extrait de la base des médicaments sont intégrés à l'appli (dossier `public/data`). Tout le reste est lu en direct.
 
 ## Pour les développeurs
 
