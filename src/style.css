@@ -290,7 +290,7 @@ h3 .big { font-size: 1.3rem; color: var(--accent); }
 .drug-row small { color: var(--ink-2); font-size: 0.78rem; }
 .drug-row .tag { flex: none; max-width: 45%; text-align: center; }
 .drug-name { color: var(--ink); text-decoration: none; }
-.fr-brands a { color: var(--accent); }
+.fr-brands a, .eu-ema a, .fr-has a { color: var(--accent); }
 
 /* Protéine en 3D. */
 .viewer3d { position: relative; width: 100%; height: 320px; margin: 8px 0; border-radius: var(--radius); background: var(--accent-soft); overflow: hidden; touch-action: none; }

@@ -534,6 +534,8 @@ export async function alphafold(uniprot) {
 
 const local = (path) => getJSON(`./data/${path}`);
 export const bdpm = () => local('bdpm.json');
+export const has = () => local('has.json');
+export const ema = () => local('ema.json');
 export const cpic = () => local('cpic.json');
 
 // ---------- Symptômes (Human Phenotype Ontology, via l'API du Jackson Laboratory) ----------

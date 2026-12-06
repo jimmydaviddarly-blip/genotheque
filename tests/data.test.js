@@ -17,7 +17,7 @@ test('le dictionnaire de gènes est complet', () => {
 test('les chiffres clés et les versions des données sont présents', () => {
   const c = lire('chiffres.json');
   assert.ok(c.genes >= 30000 && c.rares >= 10000 && c.symptoms >= 10000 && c.clingen >= 3000 && c.drugs >= 1500, JSON.stringify(c));
-  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'bdpm']) assert.match(c.versions[k], date, `version ${k}`);
+  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'bdpm', 'ema']) assert.match(c.versions[k], date, `version ${k}`);
 });
 
 test('la base des médicaments a sa date et des marques', () => {
@@ -27,6 +27,17 @@ test('la base des médicaments a sa date et des marques', () => {
   const [marque, cis] = Object.values(b.subs)[0][0];
   assert.equal(typeof marque, 'string');
   assert.ok(Number.isInteger(cis));
+});
+
+test('avis de la HAS et autorisations européennes', () => {
+  const h = lire('has.json');
+  assert.match(h.date, date);
+  assert.ok(Object.keys(h.subs).length >= 800);
+  assert.ok(Object.values(h.subs).every((e) => e.length === 7 && date.test(e[0]) && /^(Important|Modéré|Faible|Insuffisant)/.test(e[2])));
+  const e = lire('ema.json');
+  assert.match(e.date, date);
+  assert.ok(Object.keys(e.subs).length >= 600);
+  assert.ok(Object.values(e.subs).every((m) => m.length === 5 && /^[a-z0-9-]+$/.test(m[3])));
 });
 
 test('ClinGen, CPIC et Orphanet contiennent ce qu\'on attend', () => {

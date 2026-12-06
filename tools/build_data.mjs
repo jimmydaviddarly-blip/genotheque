@@ -6,7 +6,8 @@
 import { mkdir, readFile, writeFile, access, stat } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drugKey } from '../src/drugkey.js';
+import { drugKey, substanceKey } from '../src/drugkey.js';
+import { readHas, readEma } from '../src/treatments.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'tools', 'cache');
@@ -252,32 +253,67 @@ async function buildBdpm() {
   };
   // Spécialités commercialisées : CIS -> nom de marque (avant le premier chiffre ou la première virgule).
   const brands = new Map();
+  const cisOf = new Map(); // marque -> ses CIS commercialisés (tous dosages)
   for (const line of (await latin('CIS_bdpm.txt')).split(/\r?\n/)) {
     const f = line.split('\t');
     if (f.length < 7 || f[6] !== 'Commercialisée') continue;
     const brand = f[1].split(',')[0].replace(/\s+\d.*$/, '').trim();
-    if (brand) brands.set(f[0], brand);
+    if (brand) {
+      brands.set(f[0], brand);
+      (cisOf.get(brand) || cisOf.set(brand, []).get(brand)).push(f[0]);
+    }
   }
   // Substances actives -> marques, en écartant l'homéopathie.
   const bySub = new Map();
+  const cisKeys = new Map(); // CIS -> clés de ses substances actives
+  const cisMixed = new Set(); // CIS dont une substance porte plusieurs noms (« TRASTUZUMAB DÉRUXTÉCAN »)
   for (const line of (await latin('CIS_COMPO_bdpm.txt')).split(/\r?\n/)) {
     const f = line.split('\t');
     if (f.length < 7 || f[6] !== 'SA' || /HOM[ÉE]OPATHIQUE/i.test(f[3])) continue;
     const brand = brands.get(f[0]);
     const key = drugKey(f[3]);
     if (!brand || key.length < 4) continue;
+    (cisKeys.get(f[0]) || cisKeys.set(f[0], new Set()).get(f[0])).add(key);
+    if (substanceKey(f[3]).includes(' ')) cisMixed.add(f[0]);
     if (!bySub.has(key)) bySub.set(key, new Map());
     if (!bySub.get(key).has(brand)) bySub.get(key).set(brand, Number(f[0]));
   }
-  // Les marques qui ne reprennent pas le nom de la substance (princeps) passent devant les génériques.
+  // Une marque « pure » contient cette substance seule (ni association, ni conjugué) : elle passe devant ;
+  // puis les marques qui ne reprennent pas le nom de la substance (princeps) devant les génériques.
+  const pure = (brand, key) => (cisOf.get(brand) || []).some((c) => cisKeys.get(c)?.size === 1 && cisKeys.get(c).has(key) && !cisMixed.has(c));
   const subs = {};
+  const pureBrands = new Map(); // substance -> ses marques pures, pour l'avis de la HAS
   for (const [key, m] of bySub) {
-    subs[key] = [...m].sort(([a], [b]) => (drugKey(a) === key) - (drugKey(b) === key) || a.localeCompare(b, 'fr'));
+    const p = new Map([...m.keys()].map((b) => [b, pure(b, key)]));
+    subs[key] = [...m].sort(([a], [b]) => p.get(b) - p.get(a) || (drugKey(a) === key) - (drugKey(b) === key) || a.localeCompare(b, 'fr'));
+    pureBrands.set(key, subs[key].map(([b]) => b).filter((b) => p.get(b)));
   }
   // La date affichée est celle du téléchargement des fichiers, pas celle de la construction.
   const date = (await stat(join(CACHE, 'CIS_bdpm.txt'))).mtime.toISOString().slice(0, 10);
   await writeFile(join(OUT, 'bdpm.json'), JSON.stringify({ date, subs }));
   console.log(`BDPM : ${Object.keys(subs).length} substances, ${brands.size} spécialités commercialisées`);
+
+  // Dernier avis de la HAS sur la marque de référence : parmi les marques qui contiennent la substance seule,
+  // celle que la HAS a examinée le plus souvent (en général le princeps), puis la plus récemment examinée.
+  const allPure = new Map([...new Set([...pureBrands.values()].flat())].map((b) => [b, cisOf.get(b)]));
+  const byBrand = readHas(await latin('CIS_HAS_SMR_bdpm.txt'), await latin('CIS_HAS_ASMR_bdpm.txt'), await latin('HAS_LiensPageCT_bdpm.txt'), allPure);
+  const has = {};
+  for (const [key, list] of pureBrands) {
+    const best = list.filter((b) => byBrand[b]).sort((a, b) => byBrand[b][5] - byBrand[a][5] || byBrand[b][0].localeCompare(byBrand[a][0]))[0];
+    if (best) has[key] = [...byBrand[best], best];
+  }
+  await writeFile(join(OUT, 'has.json'), JSON.stringify({ date, subs: has }));
+  console.log(`HAS : ${Object.keys(has).length} substances avec un avis`);
+}
+
+// ---------- Médicaments autorisés dans l'Union européenne (EMA, reproduction autorisée avec citation) ----------
+
+async function buildEma() {
+  const json = JSON.parse(await cached('ema_medicines.json', 'https://www.ema.europa.eu/en/documents/report/medicines-output-medicines_json-report_en.json'));
+  const subs = readEma(json);
+  const date = String(json?.meta?.timestamp || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  await writeFile(join(OUT, 'ema.json'), JSON.stringify({ date, subs }));
+  console.log(`EMA : ${Object.keys(subs).length} substances autorisées`);
 }
 
 // ---------- Pharmacogénétique (CPIC, domaine public CC0) ----------
@@ -336,7 +372,7 @@ async function buildClinGen() {
 
 await mkdir(CACHE, { recursive: true });
 const echecs = [];
-for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['Médicaments (BDPM)', buildBdpm],
+for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['Médicaments (BDPM)', buildBdpm], ['Médicaments européens (EMA)', buildEma],
   ['Dictionnaire HGNC', buildDictionary], ['Familles de gènes', buildFamilies], ['Orphanet', buildOrphanet]]) {
   try {
     await construire();
@@ -369,6 +405,7 @@ async function buildFigures() {
       clingen: (await read('clingen.json')).date,
       cpic: (await read('cpic.json')).date,
       bdpm: (await read('bdpm.json')).date,
+      ema: (await read('ema.json')).date,
     },
   };
   await writeFile(join(OUT, 'chiffres.json'), JSON.stringify(figures));

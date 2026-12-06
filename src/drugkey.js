@@ -20,3 +20,11 @@ export function drugKey(name) {
   const key = (words.sort((a, b) => b.length - a.length)[0] || '').replace(/E$/, '');
   return US_NAMES[key] || key;
 }
+
+// Clé complète d'une substance, pour rapprocher deux listes en anglais (Open Targets et l'Agence européenne
+// des médicaments) : tous les mots hors sels, triés. « TRASTUZUMAB DERUXTECAN » ne se confond pas avec « TRASTUZUMAB ».
+export function substanceKey(name) {
+  return String(name).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z]+/)
+    .filter((w) => w.length > 2 && !isSalt(w)).map((w) => US_NAMES[w.replace(/E$/, '')] || w.replace(/E$/, ''))
+    .sort().join(' ');
+}

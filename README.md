@@ -26,7 +26,7 @@ Tapez un nom de gène (BRCA1, ERBB2, CFTR), un variant (rs429358) ou une maladie
 
 | Fiche | Ce qu'on y trouve | D'où ça vient |
 |---|---|---|
-| **Gène** | identité et position, protéine et fonction, structure 3D, lieu de la protéine dans la cellule, activité dans 54 tissus, partenaires et voies biologiques, variants classés, tolérance du gène aux variations, maladies liées, médicaments qui le ciblent et leurs marques en France, effet du gène sur les médicaments | NCBI, Ensembl, HGNC, UniProt, AlphaFold, Human Protein Atlas, GTEx, STRING, Reactome, ClinVar, gnomAD v4, Open Targets, ClinGen, ChEMBL, BDPM, CPIC |
+| **Gène** | identité et position, protéine et fonction, structure 3D, lieu de la protéine dans la cellule, activité dans 54 tissus, partenaires et voies biologiques, variants classés, tolérance du gène aux variations, maladies liées, médicaments qui le ciblent, leurs marques en France, le dernier avis de la HAS et leur autorisation européenne, effet du gène sur les médicaments | NCBI, Ensembl, HGNC, UniProt, AlphaFold, Human Protein Atlas, GTEx, STRING, Reactome, ClinVar, gnomAD v4, Open Targets, ClinGen, ChEMBL, BDPM, HAS, EMA, CPIC |
 | **Variant** | fréquence dans neuf populations, interprétations et niveau de revue, scores prédictifs, associations avec des traits (p-valeur, article) | gnomAD v4, ClinVar, AlphaMissense, REVEL, CADD, GWAS Catalog |
 | **Maladie** | résumé, nom français, symptômes par fréquence, gènes en cause évalués par des experts, médicaments, essais cliniques (dont en France) | Wikipédia, Wikidata, HPO, ClinGen, Open Targets, ClinicalTrials.gov |
 
@@ -90,6 +90,7 @@ Les données restent la propriété de leurs producteurs. Génothèque les affic
 | Wikipédia | Fondation Wikimedia | CC BY-SA 4.0 (résumés avec lien vers l'article) |
 | AlphaFold | EMBL-EBI et Google DeepMind | CC BY 4.0 |
 | Base de données publique des médicaments | ANSM, HAS, Assurance maladie | Réutilisation selon les conditions du site : source et date citées, données non altérées, ni approuvée ni cautionnée par ces organismes |
+| Médicaments autorisés dans l'Union européenne | Agence européenne des médicaments (EMA) | Reproduction autorisée, source citée |
 | CPIC | Clinical Pharmacogenetics Implementation Consortium | CC0 |
 | Human Phenotype Ontology | Jackson Laboratory et Monarch Initiative | Libre, citation et version demandées |
 | ClinGen | Clinical Genome Resource, NIH | CC0, attribution demandée |
@@ -151,7 +152,7 @@ Le code est sous licence [GNU AGPL-3.0 ou ultérieure](LICENSE). En clair : vous
 
 Type a gene (BRCA1, ERBB2), a variant (rs429358) or a disease (cystic fibrosis). Genotheque queries the reference databases live and gathers their answers on a single page:
 
-- **Gene pages**: identity, protein and 3D structure, where the protein sits in the cell (Human Protein Atlas), activity across 54 tissues, partners and pathways, ClinVar variants, how well the gene tolerates variation (gnomAD), linked diseases with expert reviews, drugs that target the gene, pharmacogenetics.
+- **Gene pages**: identity, protein and 3D structure, where the protein sits in the cell (Human Protein Atlas), activity across 54 tissues, partners and pathways, ClinVar variants, how well the gene tolerates variation (gnomAD), linked diseases with expert reviews, drugs that target the gene with their latest French HAS opinion and EU authorisation, pharmacogenetics.
 - **Variant pages**: frequency in nine populations (gnomAD v4), ClinVar interpretations with review status, AlphaMissense, REVEL and CADD scores, GWAS associations.
 - **Disease pages**: summary, symptoms by frequency (HPO), causal genes (ClinGen, Open Targets), drugs and clinical trials.
 - **Explore**: gene families, Orphanet rare disease classifications, cancers by body area.

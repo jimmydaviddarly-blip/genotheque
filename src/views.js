@@ -1,6 +1,7 @@
 import * as api from './api.js';
 import { suggest as suggestGenesLocal, preloadDictionary, completion } from './dictionary.js';
-import { drugKey } from './drugkey.js';
+import { drugKey, substanceKey } from './drugkey.js';
+import { SMR_LABEL, ASMR_LABEL, EMA_FLAGS } from './treatments.js';
 import { POPULATIONS, significance, GENE_TYPES, EFFECTS, VAR_TYPES, HELP, DISCLAIMER, stageLabel, trialPhase, reviewStars, scoreReading, byOrgan, tpmLevel, HPO_CATEGORIES, symptomFrequency, CLINGEN_CLASS, MOI } from './texts.js';
 import { groupCancers, isGenericDisease, strengthOf } from './cancers.js';
 import { cohortFrequencies, bestAllele } from './cohorts.js';
@@ -227,7 +228,7 @@ const THEME_ICON = `<svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true">
   <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 
 // Nombre de bases distinctes de la page Sources (MyGene.info et MyVariant.info, simples relais, ne comptent pas).
-const BASES = 26;
+const BASES = 27;
 
 // Chiffres clés : comptés dans les données embarquées par `npm run data` (public/data/chiffres.json).
 function figuresHtml(f) {
@@ -521,7 +522,7 @@ export async function renderGene(app, symbol) {
     ${section('g-cg', 'Maladies évaluées par des experts', HELP.clingen, 'ClinGen (domaine public CC0)')}
     ${section('g-cancers', 'Cancers liés à ce gène', HELP.cancers, 'Open Targets Platform (score d\'association de 0 à 1)')}
     ${section('g-dis', 'Maladies associées', HELP.diseases, 'Open Targets Platform')}
-    ${section('g-drugs', 'Médicaments', HELP.drugsGene, 'Open Targets Platform (ChEMBL) ; noms français : base de données publique des médicaments')}
+    ${section('g-drugs', 'Médicaments', HELP.drugsGene, 'Open Targets Platform (ChEMBL) ; France : base de données publique des médicaments, avis de la HAS ; Europe : Agence européenne des médicaments')}
     ${section('g-pgx', 'Gène et effet des médicaments', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0')}
     <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
       ${links([
@@ -625,9 +626,16 @@ function drugCount(n, approved) {
   return tn(approved, '{n} médicaments, dont un autorisé pour cette indication.', '{n} médicaments, dont {a} autorisés pour cette indication.', { n: nf.format(n), a: nf.format(approved) });
 }
 
-// Joint à la liste d'Open Targets les noms de marque vendus en France (BDPM), si le fichier est disponible.
-const withFrenchDrugs = (promise) => Promise.all([promise, api.bdpm().catch(() => null)])
-  .then(([rows, fr]) => Object.assign(rows.map((r) => ({ ...r, france: fr?.subs[drugKey(r.name)] || null })), { frDate: fr?.date }));
+// Joint à la liste d'Open Targets les noms de marque vendus en France (BDPM), le dernier avis de la HAS
+// et l'autorisation européenne (EMA), pour chaque fichier disponible.
+const withFrenchDrugs = (promise) => Promise.all([promise, api.bdpm().catch(() => null), api.has().catch(() => null), api.ema().catch(() => null)])
+  .then(([rows, fr, has, eu]) => Object.assign(rows.map((r) => ({
+    ...r,
+    france: fr?.subs[drugKey(r.name)] || null,
+    // L'avis porte sur une marque qui contient la substance seule : rien pour un conjugué ou une association.
+    has: (!substanceKey(r.name).includes(' ') && has?.subs[drugKey(r.name)]) || null,
+    europe: eu?.subs[substanceKey(r.name)] || null,
+  })), { frDate: fr?.date, euDate: eu?.date }));
 
 const frDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale());
 
@@ -641,6 +649,29 @@ function frenchBrands(list, shown = 3) {
   return `<small class="fr-brands">${t('En France :')} ${names.join(', ')}${more}</small>`;
 }
 
+const capWord = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+const HAS_MOTIF = { 'Réévaluation suite à résultats étude post-inscript': 'Réévaluation après une étude' };
+
+// « Europe : autorisé en 2000 (Herceptin), médicament orphelin · rapport européen ».
+function europeLine(e) {
+  if (!e) return '';
+  const [name, year, flags, slug, others] = e;
+  const extra = [...flags].map((f) => EMA_FLAGS[f]).filter(Boolean).map((f) => t(f));
+  const when = year ? t('autorisé en {y}', { y: year }) : t('autorisé');
+  const more = others ? `, ${tn(others, '{n} autre médicament de la même substance', '{n} autres médicaments de la même substance', { n: nf.format(others) })}` : '';
+  return `<small class="eu-ema">${t('Europe :')} ${when} (${esc(name)})${extra.length ? `, ${extra.join(', ')}` : ''}${more} · <a href="https://www.ema.europa.eu/en/medicines/human/EPAR/${esc(slug)}" target="_blank" rel="noopener">${t('rapport européen')}</a></small>`;
+}
+
+// « Dernier avis de la HAS (Herceptin, 25 mai 2016, réévaluation) : service médical rendu important, progrès important (ASMR II) ».
+function hasLine(h) {
+  if (!h) return '';
+  const [date, motif, smr, asmr, page, , brand] = h;
+  const [level, cond] = smr.split(' ');
+  const parts = [t(SMR_LABEL[level] || smr) + (cond ? ` (${t('conditionnel')})` : ''), asmr && t(ASMR_LABEL[asmr])].filter(Boolean).join(', ');
+  const link = /^[pc]_d+$/.test(page) ? ` · <a href="https://www.has-sante.fr/jcms/${page}" target="_blank" rel="noopener">${t("lire l'avis")}</a>` : '';
+  return `<small class="fr-has">${t('Dernier avis de la HAS ({brand}, {date}, {motif}) :', { brand: esc(capWord(brand)), date: frDate(date), motif: esc(t(HAS_MOTIF[motif] || motif).toLowerCase()) })} ${parts}${link}</small>`;
+}
+
 function drugList(rows) {
   if (!rows.length) return `<p class="muted">${t('Aucun médicament connu, autorisé ou en essai.')}</p>`;
   const approved = rows.filter((r) => /APPROVAL|PHASE_4/.test(r.stage)).length;
@@ -648,10 +679,12 @@ function drugList(rows) {
   const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase();
   const item = (r) => {
     const st = stageLabel(r.stage);
-    return `<li><div class="drug-row"><span><a class="drug-name" href="https://platform.opentargets.org/drug/${esc(encodeURIComponent(r.id))}" target="_blank" rel="noopener"><strong>${esc(cap(r.name))}</strong></a>${r.mechanism ? `<small>${enNoteHtml()} ${esc(r.mechanism)}</small>` : ''}${frenchBrands(r.france)}</span><span class="tag ${st.tone}">${esc(st.label)}</span></div></li>`;
+    return `<li><div class="drug-row"><span><a class="drug-name" href="https://platform.opentargets.org/drug/${esc(encodeURIComponent(r.id))}" target="_blank" rel="noopener"><strong>${esc(cap(r.name))}</strong></a>${r.mechanism ? `<small>${enNoteHtml()} ${esc(r.mechanism)}</small>` : ''}${frenchBrands(r.france)}${hasLine(r.has)}${europeLine(r.europe)}</span><span class="tag ${st.tone}">${esc(st.label)}</span></div></li>`;
   };
   return `<p class="muted small">${drugCount(rows.length, approved)}${sold ? ` ${tn(sold, 'Un est commercialisé en France, pour cette maladie ou pour une autre.', '{n} sont commercialisés en France, pour cette maladie ou pour une autre.', { n: nf.format(sold) })}` : ''}</p>
     ${rows.frDate ? `<p class="muted small">${t('Noms en France : base de données publique des médicaments, données du {date}, sans approbation de l\'ANSM, de la HAS ni de l\'Assurance maladie.', { date: frDate(rows.frDate) })}</p>` : ''}
+    ${rows.some((r) => r.has) ? `<p class="muted small">${t('Un avis de la HAS porte sur une indication précise, qui n\'est pas forcément cette maladie : il dit si le médicament apporte un bénéfice et peut être remboursé, pas s\'il convient à une personne.')}</p>` : ''}
+    ${rows.euDate && rows.some((r) => r.europe) ? `<p class="muted small">${t('Europe : Agence européenne des médicaments (EMA), données du {date}.', { date: frDate(rows.euDate) })}</p>` : ''}
     <ul class="drugs">${rows.slice(0, DRUGS_SHOWN).map(item).join('')}</ul>`
     + (rows.length > DRUGS_SHOWN ? `<details class="more"><summary>${seeMore(rows.length - DRUGS_SHOWN)}</summary><ul class="drugs">${rows.slice(DRUGS_SHOWN).map(item).join('')}</ul></details>` : '');
 }
@@ -1137,7 +1170,7 @@ export async function renderDisease(app, id) {
     ${section('d-sym', 'Symptômes', HELP.symptoms, 'Human Phenotype Ontology (JAX) et Orphanet')}
     ${section('d-cg', 'Gènes évalués par des experts', HELP.clingen, 'ClinGen (domaine public CC0)')}
     ${section('d-genes', 'Gènes liés', HELP.targets, 'Open Targets Platform')}
-    ${section('d-drugs', 'Médicaments', HELP.drugsDisease, 'Open Targets Platform (ChEMBL)')}
+    ${section('d-drugs', 'Médicaments', HELP.drugsDisease, 'Open Targets Platform (ChEMBL) ; France : base de données publique des médicaments, avis de la HAS ; Europe : Agence européenne des médicaments')}
     ${section('d-trials', 'Essais cliniques qui recrutent', HELP.trials, 'ClinicalTrials.gov')}
     <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
       ${links([
@@ -1216,7 +1249,8 @@ const SOURCES = [
   ['Wikidata', 'Wikimedia', 'CC0', 'https://www.wikidata.org/'],
   ['Wikipédia', 'Fondation Wikimedia', 'CC BY-SA 4.0, résumés affichés avec lien vers l\'article', 'https://fr.wikipedia.org/'],
   ['AlphaFold (structures 3D)', 'EMBL-EBI et Google DeepMind', 'CC BY 4.0', 'https://alphafold.ebi.ac.uk/'],
-  ['Base de données publique des médicaments', 'ANSM, HAS, Assurance maladie', 'Réutilisation libre, source et date citées ; aucune caution de ces organismes', 'https://base-donnees-publique.medicaments.gouv.fr/'],
+  ['Base de données publique des médicaments (dont avis de la HAS)', 'ANSM, HAS, Assurance maladie', 'Réutilisation libre, source et date citées ; aucune caution de ces organismes', 'https://base-donnees-publique.medicaments.gouv.fr/'],
+  ['Médicaments autorisés dans l\'Union européenne', 'Agence européenne des médicaments (EMA)', 'Reproduction autorisée, source citée', 'https://www.ema.europa.eu/en/medicines/download-medicine-data'],
   ['CPIC (pharmacogénétique)', 'Clinical Pharmacogenetics Implementation Consortium', 'Domaine public CC0', 'https://cpicpgx.org/'],
   ['Human Phenotype Ontology (symptômes)', 'Jackson Laboratory et Monarch Initiative', 'Libre, citation et version demandées ; traductions françaises officielles', 'https://hpo.jax.org/'],
   ['ClinGen (liens gène-maladie)', 'Clinical Genome Resource, NIH', 'Domaine public CC0, attribution demandée', 'https://clinicalgenome.org/'],

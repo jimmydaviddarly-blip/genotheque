@@ -38,7 +38,8 @@ const TEXT = {
         `HGNC, HUGO Gene Nomenclature Committee, ${a('https://www.genenames.org/', 'genenames.org')}, données du ${v.hgnc}, CC0.`,
         `Clinical Genome Resource (ClinGen), ${a('https://clinicalgenome.org/', 'clinicalgenome.org')}, fichier du ${v.clingen}, CC0.`,
         `CPIC, Clinical Pharmacogenetics Implementation Consortium, ${a('https://cpicpgx.org/', 'cpicpgx.org')}, consulté le ${v.cpic}, CC0.`,
-        `Base de données publique des médicaments, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, données du ${v.bdpm}. Cette réutilisation n'est ni approuvée ni cautionnée par l'ANSM, la HAS ou l'Assurance maladie.`,
+        `Base de données publique des médicaments, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, données du ${v.bdpm}, dont les avis de la Haute Autorité de santé (service médical rendu, amélioration du service médical rendu). Cette réutilisation n'est ni approuvée ni cautionnée par l'ANSM, la HAS ou l'Assurance maladie.`,
+        `Médicaments autorisés dans l'Union européenne : source ${a('https://www.ema.europa.eu/en/medicines/download-medicine-data', 'Agence européenne des médicaments (EMA)')}, données du ${v.ema}, reproduites avec citation de la source.`,
         'UniProt (CC BY 4.0) ; AlphaFold DB, EMBL-EBI et Google DeepMind (CC BY 4.0) ; STRING (CC BY 4.0, réseau filtré et redessiné) ; Reactome (CC0) ; Gene Ontology Consortium, via QuickGO (EMBL-EBI, CC BY 4.0) ; Open Targets Platform (CC0) ; ChEMBL, EMBL-EBI, via Open Targets (CC BY-SA 3.0).',
         `Place des protéines dans la cellule : ${a('https://www.proteinatlas.org/', 'Human Protein Atlas')}, licence CC BY-SA 4.0 (Uhlén et al., Science, 2015 ; Thul et al., Science, 2017), chaque fiche citée avec son lien.`,
         'GTEx Portal, version v8. Le projet GTEx est financé par le Common Fund du NIH Office of the Director, avec le NCI, le NHGRI, le NHLBI, le NIDA, le NIMH et le NINDS.',
@@ -83,7 +84,8 @@ const TEXT = {
         `HGNC, HUGO Gene Nomenclature Committee, ${a('https://www.genenames.org/', 'genenames.org')}, data of ${v.hgnc}, CC0.`,
         `Clinical Genome Resource (ClinGen), ${a('https://clinicalgenome.org/', 'clinicalgenome.org')}, file of ${v.clingen}, CC0.`,
         `CPIC, Clinical Pharmacogenetics Implementation Consortium, ${a('https://cpicpgx.org/', 'cpicpgx.org')}, accessed ${v.cpic}, CC0.`,
-        `French public medicines database, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, data of ${v.bdpm}. This reuse is neither approved nor endorsed by ANSM, HAS or Assurance maladie.`,
+        `French public medicines database, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, data of ${v.bdpm}, including the opinions of the French National Authority for Health (clinical benefit and improvement ratings). This reuse is neither approved nor endorsed by ANSM, HAS or Assurance maladie.`,
+        `Medicines authorised in the European Union: source ${a('https://www.ema.europa.eu/en/medicines/download-medicine-data', 'European Medicines Agency (EMA)')}, data of ${v.ema}, reproduced with acknowledgement of the source.`,
         'UniProt (CC BY 4.0); AlphaFold DB, EMBL-EBI and Google DeepMind (CC BY 4.0); STRING (CC BY 4.0, network filtered and redrawn); Reactome (CC0); Gene Ontology Consortium, via QuickGO (EMBL-EBI, CC BY 4.0); Open Targets Platform (CC0); ChEMBL, EMBL-EBI, via Open Targets (CC BY-SA 3.0).',
         `Protein location in the cell: ${a('https://www.proteinatlas.org/', 'Human Protein Atlas')}, CC BY-SA 4.0 licence (Uhlén et al., Science, 2015; Thul et al., Science, 2017), each record cited with its link.`,
         'GTEx Portal, release v8. The Genotype-Tissue Expression (GTEx) Project was supported by the Common Fund of the Office of the Director of the National Institutes of Health, and by NCI, NHGRI, NHLBI, NIDA, NIMH and NINDS.',
@@ -112,7 +114,7 @@ export async function renderAbout(app) {
   try { v = (await figures()).versions || {}; } catch { /* hors ligne sans cache : dates absentes */ }
   if (stale(my)) return;
   const fmt = (d) => (d ? esc(new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })) : '?');
-  const dates = Object.fromEntries(['orphanet', 'hpoFr', 'hgnc', 'clingen', 'cpic', 'bdpm'].map((k) => [k, fmt(v[k])]));
+  const dates = Object.fromEntries(['orphanet', 'hpoFr', 'hgnc', 'clingen', 'cpic', 'bdpm', 'ema'].map((k) => [k, fmt(v[k])]));
   app.innerHTML = `<div class="page about" lang="${lang}">
     <div class="page-head">
       <button class="back" aria-label="${lang === 'fr' ? 'Retour' : 'Back'}" data-back>‹</button>

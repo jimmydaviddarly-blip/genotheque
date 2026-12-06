@@ -13,7 +13,8 @@ Le code de Génothèque est sous licence AGPL-3.0-or-later ([LICENSE](LICENSE), 
 | Traductions françaises des symptômes | Human Phenotype Ontology Consortium, https://hpo.jax.org, traductions officielles (dépôt hpo-translations). Contenu non modifié, date affichée dans l'appli. | [Licence HPO](https://human-phenotype-ontology.github.io/license.html) |
 | Liens gène-maladie évalués | Clinical Genome Resource (ClinGen), https://clinicalgenome.org, date du fichier affichée. | CC0 |
 | Pharmacogénétique | Clinical Pharmacogenetics Implementation Consortium (CPIC), https://cpicpgx.org | CC0 |
-| Noms des médicaments en France | Base de données publique des médicaments, https://base-donnees-publique.medicaments.gouv.fr, date des données affichée. Réutilisation sans altération, ni approuvée ni cautionnée par l'ANSM, la HAS ou l'Assurance maladie. | Conditions de réutilisation du site |
+| Noms des médicaments en France | Base de données publique des médicaments, https://base-donnees-publique.medicaments.gouv.fr, date des données affichée, dont les avis de la HAS (service médical rendu, ASMR) et les liens vers ces avis. Réutilisation sans altération, ni approuvée ni cautionnée par l'ANSM, la HAS ou l'Assurance maladie. | Conditions de réutilisation du site |
+| Médicaments autorisés dans l'Union européenne | Agence européenne des médicaments (EMA), https://www.ema.europa.eu/en/medicines/download-medicine-data, date des données affichée. Avis légal de l'EMA : reproduction autorisée, y compris commerciale, si l'EMA est citée comme source dans chaque copie ; logo de l'EMA non utilisé. | Reproduction autorisée avec citation |
 
 ## Données lues en direct
 
