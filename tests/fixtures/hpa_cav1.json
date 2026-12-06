@@ -1,0 +1,27 @@
+{
+ "Gene": "CAV1",
+ "Ensembl": "ENSG00000105974",
+ "Subcellular location": [
+  "Golgi apparatus",
+  "Perinuclear theca",
+  "Connecting piece",
+  "Principal piece"
+ ],
+ "Subcellular main location": [
+  "Golgi apparatus"
+ ],
+ "Subcellular additional location": [
+  "Perinuclear theca",
+  "Connecting piece",
+  "Principal piece"
+ ],
+ "Reliability (IF)": "Supported",
+ "Secretome location": null,
+ "Protein cell type specificity": "Group enriched",
+ "Protein cell type specific Intensity": {
+  "Alveolar cell types": "141958133.7",
+  "Capillaries": "147530289.6",
+  "Smooth muscle cells": "136765582.6"
+ },
+ "Protein tissue specificity": "Low tissue specificity"
+}

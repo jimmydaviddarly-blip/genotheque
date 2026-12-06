@@ -4,6 +4,16 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.9.0 · 2026-12-06
+
+### Nouveau
+- **Tolérance aux variations** : sur la fiche d'un gène, une carte issue de **gnomAD v4** (Broad Institute) dit si le gène supporte mal ou bien qu'une de ses copies soit cassée. Un verdict en clair (de « Très peu tolérant » à « Tolérant », d'après l'indice LOEUF), puis deux jauges : variants qui cassent la protéine et variants qui changent un acide aminé, observés sur attendus, avec leur marge d'incertitude. Un rappel dit qu'une tolérance mesurée dans la population ne dit rien du risque d'une personne. Exemples : SCN1A (très peu tolérant), TP53 (peu tolérant), BRCA1 (moyennement tolérant).
+- **Où se trouve la protéine** : une carte issue du **Human Protein Atlas** (CC BY-SA 4.0) montre un schéma de cellule où s'allument les lieux vus au microscope (plein pour le lieu principal, clair pour les lieux secondaires), avec leur nom en français, la fiabilité de l'image, la sécrétion éventuelle (par exemple l'albumine, libérée dans le sang) et un lien vers les images. Les lieux propres au spermatozoïde sont listés à part.
+- « Aller plus loin » gagne des liens vers le Human Protein Atlas et vers **PanelApp** (Genomics England). PanelApp n'est qu'un lien : ses conditions d'utilisation réservent tous les droits et excluent l'usage diagnostique, aucune donnée n'en est reprise.
+- 26 bases citées ; 71 tests automatiques (les deux nouvelles cartes sont testées sur de vraies réponses enregistrées).
+
+*English: two new gene cards, "Tolerance to variation" (gnomAD v4 constraint, LOEUF) and "Where the protein is found" (Human Protein Atlas, with a cell diagram), plus links to the Human Protein Atlas and PanelApp (link only, its terms do not allow reuse).*
+
 ## 0.8.1 · 2026-11-14
 
 ### Apparence

@@ -1,0 +1,18 @@
+{
+ "Gene": "ALB",
+ "Ensembl": "ENSG00000163631",
+ "Subcellular location": [
+  "Endoplasmic reticulum",
+  "Golgi apparatus"
+ ],
+ "Subcellular main location": [
+  "Endoplasmic reticulum",
+  "Golgi apparatus"
+ ],
+ "Subcellular additional location": null,
+ "Reliability (IF)": "Approved",
+ "Secretome location": "Secreted to blood",
+ "Protein cell type specificity": "Low cell type specificity",
+ "Protein cell type specific Intensity": null,
+ "Protein tissue specificity": "Low tissue specificity"
+}

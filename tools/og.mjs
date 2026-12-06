@@ -21,13 +21,13 @@ const TEXT = {
   fr: {
     name: 'Génothèque', loc: 'fr-FR',
     line: 'Les bases publiques de génétique humaine, réunies',
-    pills: [[25, 'bases publiques'], [f.genes, 'gènes'], [f.rares, 'maladies rares']],
+    pills: [[26, 'bases publiques'], [f.genes, 'gènes'], [f.rares, 'maladies rares']],
     side: ['Gratuit · sans compte', 'Français · anglais'],
   },
   en: {
     name: 'Genotheque', loc: 'en-GB',
     line: 'Public human genetics databases, together',
-    pills: [[25, 'public databases'], [f.genes, 'genes'], [f.rares, 'rare diseases']],
+    pills: [[26, 'public databases'], [f.genes, 'genes'], [f.rares, 'rare diseases']],
     side: ['Free · no account', 'English · French'],
   },
 };

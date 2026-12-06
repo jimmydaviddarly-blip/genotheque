@@ -1,0 +1,24 @@
+{
+ "Gene": "BRCA1",
+ "Ensembl": "ENSG00000012048",
+ "Subcellular location": [
+  "Nucleoplasm",
+  "Nuclear bodies",
+  "Basal body"
+ ],
+ "Subcellular main location": [
+  "Nuclear bodies"
+ ],
+ "Subcellular additional location": [
+  "Nucleoplasm",
+  "Basal body"
+ ],
+ "Reliability (IF)": "Supported",
+ "Secretome location": null,
+ "Protein cell type specificity": "Group enriched",
+ "Protein cell type specific Intensity": {
+  "Fallopian tube cells": "247700.1",
+  "Oocytes": "122479.0"
+ },
+ "Protein tissue specificity": "Not detected"
+}

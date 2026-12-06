@@ -6,6 +6,8 @@ import { groupCancers, isGenericDisease, strengthOf } from './cancers.js';
 import { cohortFrequencies, bestAllele } from './cohorts.js';
 import { RS, NOTATION, GENERAL_WORD, CANCER_WORD } from './search-rules.js';
 import { isCompleteNotation } from './hgvs.js';
+import { lofLevel } from './constraint.js';
+import { litParts, RELIABILITY } from './atlas.js';
 import { t, tn, pct, plural, nf, locale, isEn, setLang, appName } from './i18n.js';
 import { getTheme, getLook, setTheme, setLook, isDark } from './prefs.js';
 
@@ -225,7 +227,7 @@ const THEME_ICON = `<svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true">
   <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 
 // Nombre de bases distinctes de la page Sources (MyGene.info et MyVariant.info, simples relais, ne comptent pas).
-const BASES = 25;
+const BASES = 26;
 
 // Chiffres clés : comptés dans les données embarquées par `npm run data` (public/data/chiffres.json).
 function figuresHtml(f) {
@@ -509,11 +511,13 @@ export async function renderGene(app, symbol) {
     ${section('g-wiki', isEn() ? 'En résumé' : 'En français', '', 'Wikipédia')}
     ${section('g-prot', 'Protéine', '', 'UniProt')}
     ${section('g-go', 'Rôle dans la cellule', HELP.go, 'Gene Ontology, via QuickGO (EMBL-EBI, CC BY 4.0)')}
+    ${g.ensembl ? section('g-atlas', 'Où se trouve la protéine', HELP.atlas, 'Human Protein Atlas (proteinatlas.org), licence CC BY-SA 4.0') : ''}
     ${g.uniprot ? section('g-3d', 'La protéine en 3D', HELP.alphafold, 'AlphaFold (EMBL-EBI et Google DeepMind), licence CC BY 4.0') : ''}
     ${section('g-net', 'Partenaires de la protéine', HELP.string, 'STRING (licence CC BY 4.0)')}
     ${g.uniprot ? section('g-path', 'Voies biologiques', HELP.reactome, 'Reactome (domaine public CC0)') : ''}
     ${section('g-tissue', 'Où le gène est actif', HELP.tissues, 'GTEx v8 (Broad Institute)')}
     ${section('g-clin','Variants classés', HELP.clinvar, 'ClinVar (NCBI)')}
+    ${g.ensembl ? section('g-constraint', 'Tolérance aux variations', HELP.constraint, 'gnomAD v4 (Broad Institute)') : ''}
     ${section('g-cg', 'Maladies évaluées par des experts', HELP.clingen, 'ClinGen (domaine public CC0)')}
     ${section('g-cancers', 'Cancers liés à ce gène', HELP.cancers, 'Open Targets Platform (score d\'association de 0 à 1)')}
     ${section('g-dis', 'Maladies associées', HELP.diseases, 'Open Targets Platform')}
@@ -528,6 +532,8 @@ export async function renderGene(app, symbol) {
         ['UniProt', g.uniprot && `https://www.uniprot.org/uniprotkb/${encodeURIComponent(g.uniprot)}`],
         ['Open Targets', g.ensembl && `https://platform.opentargets.org/target/${encodeURIComponent(g.ensembl)}`],
         ['OMIM', g.mim && `https://omim.org/entry/${encodeURIComponent(g.mim)}`],
+        ['Human Protein Atlas', g.ensembl && `https://www.proteinatlas.org/${encodeURIComponent(g.ensembl)}`],
+        ['PanelApp (Genomics England)', `https://panelapp.genomicsengland.co.uk/panels/entities/${encodeURIComponent(g.symbol)}`],
       ])}
     </section>
   </div>`;
@@ -537,6 +543,8 @@ export async function renderGene(app, symbol) {
     : `<p class="muted">${t('Pas de protéine vérifiée pour ce gène.')}</p>`), my);
 
   loadOptional('g-go', g.uniprot ? api.geneOntology(g.uniprot) : Promise.resolve(null), goBlock, my);
+  if (g.ensembl) loadOptional('g-atlas', api.proteinAtlas(g.ensembl), atlasBlock, my);
+  if (g.ensembl) loadOptional('g-constraint', api.geneConstraint(g.ensembl), constraintBlock, my);
 
   load('g-clin', 'ClinVar', api.clinvarCounts(g.symbol), (c) => {
     const rows = [
@@ -682,6 +690,77 @@ function goBlock(go) {
     <ul class="gwas goterms">${list.map((x) => `<li><a href="https://www.ebi.ac.uk/QuickGO/term/${encodeURIComponent(x.id)}" target="_blank" rel="noopener"><strong>${esc(x.name)}</strong></a><small>${tn(x.hits, '{n} annotation', '{n} annotations', { n: nf.format(x.hits) })}</small></li>`).join('')}</ul>` : '');
   return `<p class="muted small">${enNoteHtml()} ${t("Termes officiels de la Gene Ontology, les mieux documentés d'abord.")}</p>
     ${part('Dans quels processus il intervient', go.process)}${part("Ce qu'il fait au niveau moléculaire", go.func)}${part('Où il se trouve dans la cellule', go.place)}`;
+}
+
+// Tolérance du gène aux variations (gnomAD) : un verdict en clair, puis les deux mesures avec leur marge.
+const OE_MAX = 1.5;
+const dec2 = (v) => nf.format(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const LOF_SENTENCE = {
+  bad: "Il manque beaucoup de variants qui cassent la protéine : perdre une des deux copies de ce gène est rarement sans conséquence.",
+  risk: "Il manque nettement des variants qui cassent la protéine : le gène supporte mal la perte d'une de ses deux copies.",
+  mixed: "Il manque un peu de variants qui cassent la protéine : le gène supporte en partie la perte d'une copie.",
+  good: "On trouve à peu près autant de variants qui cassent la protéine que prévu : la perte d'une copie est en général bien supportée.",
+};
+
+function oeRow(title, m) {
+  if (m.oe === null) return '';
+  const pc = (v) => Math.max(0, Math.min(100, (v / OE_MAX) * 100)).toFixed(1);
+  const ci = m.lower !== null && m.upper !== null ? `<i class="ci" style="left:${pc(m.lower)}%;width:${(pc(m.upper) - pc(m.lower)).toFixed(1)}%"></i>` : '';
+  const counts = m.obs !== null && m.exp !== null ? t('{obs} observés pour {exp} attendus', { obs: nf.format(m.obs), exp: nf.format(Math.round(m.exp)) }) : '';
+  return `<li><span><strong>${t(title)}</strong><small>${counts}</small></span>
+    <span class="oe-gauge" aria-hidden="true">${ci}<b style="left:${pc(m.oe)}%"></b><u style="left:${pc(1)}%"></u></span>
+    <span class="num">${dec2(m.oe)}</span></li>`;
+}
+
+function constraintBlock(c) {
+  if (!c) return '';
+  const [label, tone] = lofLevel(c.lof.upper);
+  return `<p class="prose"><span class="tag ${tone}">${t(label)}</span> ${t(LOF_SENTENCE[tone])}</p>
+    <p class="muted small">${t('Indice LOEUF : {v} (gènes contraints : moins de 0,6).', { v: dec2(c.lof.upper) })}</p>
+    <ul class="oe-rows">${oeRow('Variants qui cassent la protéine', c.lof)}${oeRow('Variants qui changent un acide aminé', c.mis)}</ul>
+    <p class="muted small oe-legend">${t('Rapport observé sur attendu : 1 veut dire autant que prévu, 0 aucun. La barre claire montre la marge d\'incertitude.')}</p>
+    ${c.flags.length ? `<p class="muted small">${t('gnomAD signale que la mesure de ce gène est moins fiable que d\'habitude.')}</p>` : ''}
+    <p class="muted small">${t('Une tolérance mesurée dans la population ne dit rien du risque d\'une personne.')}</p>`;
+}
+
+// Schéma d'une cellule dont s'allument les lieux où l'Atlas voit la protéine (plein : principal, clair : secondaire).
+function cellSvg(lit) {
+  const c = (part, extra = '') => `class="cell-${part}${extra}${lit[part] ? ` ${lit[part]}` : ''}"`;
+  return `<svg class="cell" viewBox="0 0 260 170" role="img" aria-label="${t('Schéma d\'une cellule')}">
+    <path ${c('cil', ' ln')} d="M168 25 C171 15 177 8 188 3"/>
+    <ellipse ${c('cytosol')} cx="130" cy="96" rx="120" ry="70"/>
+    <ellipse ${c('membrane', ' ln')} cx="130" cy="96" rx="120" ry="70"/>
+    <path ${c('squelette', ' ln')} d="M28 92 L58 72 M204 52 L230 74 M218 134 L190 152 M40 126 L68 144 M96 32 L124 30"/>
+    <path ${c('re', ' ln')} d="M152 72 q8 6 0 12 t0 12 t0 12 t0 12 M162 66 q8 6 0 12 t0 12 t0 12 t0 12 t0 12"/>
+    <path ${c('golgi', ' ln')} d="M184 104 q16 -9 32 0 M187 112 q13 -7 26 0 M190 120 q10 -6 20 0"/>
+    <g ${c('mito')}><ellipse cx="208" cy="76" rx="16" ry="8"/><ellipse cx="62" cy="134" rx="14" ry="7"/></g>
+    <g ${c('vesicules')}><circle cx="228" cy="110" r="5"/><circle cx="176" cy="142" r="4"/><circle cx="92" cy="44" r="4"/><circle cx="40" cy="74" r="5"/></g>
+    <g ${c('centrosome')}><rect x="146" y="44" width="9" height="3" rx="1"/><rect x="149" y="40" width="3" height="9" rx="1"/></g>
+    <ellipse ${c('noyau')} cx="104" cy="98" rx="42" ry="34"/>
+    <ellipse ${c('enveloppe', ' ln')} cx="104" cy="98" rx="42" ry="34"/>
+    <circle ${c('nucleole')} cx="112" cy="92" r="10"/>
+  </svg>`;
+}
+
+function atlasBlock(a) {
+  if (!a) return '';
+  const name = (p) => esc(isEn() ? p.en : t(p.fr));
+  const cellOnly = (l) => l.filter((p) => p.part !== 'sperme');
+  const sperm = [...a.main, ...a.extra].filter((p) => p.part === 'sperme');
+  const lit = litParts(a);
+  const rel = RELIABILITY[a.reliability];
+  const main = cellOnly(a.main);
+  const extra = cellOnly(a.extra);
+  return `${Object.keys(lit).length ? cellSvg(lit) + `<p class="cell-legend"><span class="lg on"></span>${t('Lieu principal')}<span class="lg alt"></span>${t('Lieu secondaire')}</p>` : ''}
+    <dl class="facts">
+      ${main.length ? `<dt>${t('Surtout')}</dt><dd>${main.map(name).join(', ')}</dd>` : ''}
+      ${extra.length ? `<dt>${t('Aussi')}</dt><dd>${extra.map(name).join(', ')}</dd>` : ''}
+      ${sperm.length ? `<dt>${t('Dans le spermatozoïde')}</dt><dd>${sperm.map(name).join(', ')}</dd>` : ''}
+      ${a.secreted ? `<dt>${t('Hors de la cellule')}</dt><dd>${esc(isEn() ? a.secreted.en : t(a.secreted.fr))}</dd>` : ''}
+      ${rel ? `<dt>${t('Fiabilité')}</dt><dd><span class="tag ${rel[1]}">${t(rel[0])}</span> <small>${t(rel[2])}</small></dd>` : ''}
+    </dl>
+    ${a.cells.length ? `<p class="muted small">${enNoteHtml()} ${t('Plus abondante dans :')} ${esc(a.cells.join(', '))}</p>` : ''}
+    ${safeUrl(a.url, /^www\.proteinatlas\.org$/) ? `<a class="open-fiche" href="${esc(a.url)}" target="_blank" rel="noopener">${t('Voir les images au microscope sur le Human Protein Atlas')} ↗</a>` : ''}`;
 }
 
 function wikiBlock(w) {
@@ -1130,7 +1209,7 @@ const SOURCES = [
   ['NCBI Gene, dbSNP, ClinVar', 'National Center for Biotechnology Information (États-Unis)', 'Domaine public', 'https://www.ncbi.nlm.nih.gov/'],
   ['Projets de populations (1000 Genomes, TOPMed, HapMap, SGDP…)', 'chiffres publiés par chaque projet, repris par dbSNP', 'Domaine public via dbSNP', 'https://www.ncbi.nlm.nih.gov/snp/'],
   ['MyGene.info, MyVariant.info', 'BioThings, Scripps Research', 'Agrégateurs ouverts, licences des sources d\'origine', 'https://biothings.io/'],
-  ['gnomAD v4', 'Broad Institute', 'Ouvert, citation demandée', 'https://gnomad.broadinstitute.org/'],
+  ['gnomAD v4 (fréquences, tolérance des gènes)', 'Broad Institute', 'Ouvert, citation demandée', 'https://gnomad.broadinstitute.org/'],
   ['GWAS Catalog', 'NHGRI et EMBL-EBI', 'Ouvert, citation demandée', 'https://www.ebi.ac.uk/gwas/'],
   ['UniProt', 'Consortium UniProt', 'CC BY 4.0', 'https://www.uniprot.org/'],
   ['Open Targets Platform', 'Open Targets', 'CC0', 'https://platform.opentargets.org/'],
@@ -1145,6 +1224,7 @@ const SOURCES = [
   ['Gene Ontology (rôle dans la cellule)', 'Gene Ontology Consortium, via QuickGO (EMBL-EBI)', 'CC BY 4.0', 'https://www.ebi.ac.uk/QuickGO/'],
   ['Reactome (voies biologiques)', 'Consortium Reactome', 'Domaine public CC0', 'https://reactome.org/'],
   ['GTEx (expression dans les organes)', 'Broad Institute, NIH Common Fund', 'Données ouvertes, citation demandée', 'https://gtexportal.org/'],
+  ['Human Protein Atlas (place de la protéine dans la cellule)', 'Human Protein Atlas (KTH, SciLifeLab)', 'CC BY-SA 4.0, fiche citée avec son lien', 'https://www.proteinatlas.org/'],
   ['ClinicalTrials.gov','National Library of Medicine (États-Unis)', 'Domaine public', 'https://clinicaltrials.gov/'],
   ['ChEMBL (médicaments, via Open Targets)', 'EMBL-EBI', 'CC BY-SA 3.0', 'https://www.ebi.ac.uk/chembl/'],
   ['AlphaMissense, REVEL, CADD (via dbNSFP)', 'Google DeepMind, Ioannidis et al., Université de Washington', 'Usage non commercial', 'https://www.dbnsfp.org/'],

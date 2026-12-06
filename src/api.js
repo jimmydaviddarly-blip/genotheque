@@ -3,6 +3,8 @@
 
 import { getLang } from './i18n.js';
 import { splitNotation, pickTranscripts, clinvarCandidates, rsByClinvarId, rsFromVep } from './hgvs.js';
+import { readConstraint } from './constraint.js';
+import { readAtlas } from './atlas.js';
 
 const memo = new Map();
 
@@ -335,6 +337,19 @@ export async function gnomadFreq(rsid) {
   const v = d.data?.variant;
   if (!v) return { error: d.errors?.[0]?.message || 'absent' };
   return v;
+}
+
+// Tolérance du gène aux variations (gnomAD v4), par son identifiant Ensembl. null si gnomAD n'a pas de mesure.
+export async function geneConstraint(ensemblId) {
+  if (!/^ENSG[0-9]{11}$/.test(ensemblId || '')) return null;
+  const q = `query($id:String!){ gene(gene_id:$id, reference_genome: GRCh38){ gnomad_constraint { exp_lof obs_lof oe_lof oe_lof_lower oe_lof_upper pLI exp_mis obs_mis oe_mis oe_mis_lower oe_mis_upper mis_z flags } } }`;
+  return readConstraint(await graphql(GNOMAD, q, { id: ensemblId }));
+}
+
+// Où se trouve la protéine dans la cellule (Human Protein Atlas). null si l'Atlas n'a pas d'image.
+export async function proteinAtlas(ensemblId) {
+  if (!/^ENSG[0-9]{11}$/.test(ensemblId || '')) return null;
+  return readAtlas(await getJSON(`https://www.proteinatlas.org/${ensemblId}.json`));
 }
 
 export async function gwas(rsid) {

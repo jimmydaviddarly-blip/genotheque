@@ -21,7 +21,9 @@ Le code de Génothèque est sous licence AGPL-3.0-or-later ([LICENSE](LICENSE), 
 |---|---|
 | NCBI Gene, dbSNP, ClinVar, ClinicalTrials.gov | Domaine public (États-Unis) |
 | MyGene.info, MyVariant.info (BioThings, Scripps Research) | Licences des sources d'origine |
-| gnomAD v4 (Broad Institute) | Ouvert, citation demandée |
+| gnomAD v4 (Broad Institute) : fréquences et tolérance des gènes aux variations | Ouvert, citation demandée |
+| Human Protein Atlas (Uhlén et al., Science, 2015 ; Thul et al., Science, 2017), https://www.proteinatlas.org : lieu de la protéine dans la cellule | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), lien direct vers la fiche du gène |
+| PanelApp (Genomics England) | Simple lien vers la page du gène, aucune donnée reprise (conditions d'utilisation : tous droits réservés, pas d'usage diagnostique) |
 | Fréquences des projets de populations (1000 Genomes, HapMap, SGDP, HGDP, TOPMed, PAGE, ALSPAC, TwinsUK, GoNL, GenomeDK, FINRISK, Korea1K, KoVariome, ToMMo, Qatar…) | Chiffres agrégés publiés par dbSNP (NCBI), domaine public ; Génothèque ne montre que ces fréquences, jamais de données individuelles |
 | GWAS Catalog (NHGRI et EMBL-EBI) | Ouvert, citation demandée |
 | Notation des mutations : VariantValidator (Freeman et al., Human Mutation, 2018), Ensembl VEP (EMBL-EBI), NLM Clinical Tables (ClinVar) | Services ouverts, citation demandée pour VariantValidator ; données ClinVar du domaine public. Aucune donnée n'est conservée par Génothèque |

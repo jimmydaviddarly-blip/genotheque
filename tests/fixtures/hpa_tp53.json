@@ -1,0 +1,21 @@
+{
+ "Gene": "TP53",
+ "Ensembl": "ENSG00000141510",
+ "Subcellular location": [
+  "Nucleoplasm",
+  "Vesicles",
+  "Cytosol"
+ ],
+ "Subcellular main location": [
+  "Nucleoplasm"
+ ],
+ "Subcellular additional location": [
+  "Vesicles",
+  "Cytosol"
+ ],
+ "Reliability (IF)": "Enhanced",
+ "Secretome location": null,
+ "Protein cell type specificity": "Not detected",
+ "Protein cell type specific Intensity": null,
+ "Protein tissue specificity": "Not detected"
+}
