@@ -39,6 +39,7 @@ const TEXT = {
         `Clinical Genome Resource (ClinGen), ${a('https://clinicalgenome.org/', 'clinicalgenome.org')}, fichier du ${v.clingen}, CC0.`,
         `CPIC, Clinical Pharmacogenetics Implementation Consortium, ${a('https://cpicpgx.org/', 'cpicpgx.org')}, consulté le ${v.cpic}, CC0.`,
         `Annotations cliniques de pharmacogénétique : ${a('https://www.clinpgx.org/', 'ClinPGx')} (ex-PharmGKB, Whirl-Carrillo et al., Clinical Pharmacology & Therapeutics, 2021), données du ${v.clinpgx}, licence ${a('https://creativecommons.org/licenses/by-sa/4.0/deed.fr', 'CC BY-SA 4.0')} ; ClinPGx n'approuve ni ne cautionne cette appli. Notices américaines : FDA, via ${a('https://open.fda.gov/', 'openFDA')} (domaine public) ; openFDA demande de ne pas s'y fier pour une décision médicale.`,
+        `Variants dans les cancers : ${a('https://civicdb.org/', 'CIViC')} (Clinical Interpretation of Variants in Cancer, Griffith et al., Nature Genetics, 2017), données du ${v.civic}, domaine public CC0.`,
         `Base de données publique des médicaments, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, données du ${v.bdpm}, dont les avis de la Haute Autorité de santé (service médical rendu, amélioration du service médical rendu). Cette réutilisation n'est ni approuvée ni cautionnée par l'ANSM, la HAS ou l'Assurance maladie.`,
         `Médicaments autorisés dans l'Union européenne : source ${a('https://www.ema.europa.eu/en/medicines/download-medicine-data', 'Agence européenne des médicaments (EMA)')}, données du ${v.ema}, reproduites avec citation de la source.`,
         'UniProt (CC BY 4.0) ; AlphaFold DB, EMBL-EBI et Google DeepMind (CC BY 4.0) ; STRING (CC BY 4.0, réseau filtré et redessiné) ; Reactome (CC0) ; Gene Ontology Consortium, via QuickGO (EMBL-EBI, CC BY 4.0) ; Open Targets Platform (CC0) ; ChEMBL, EMBL-EBI, via Open Targets (CC BY-SA 3.0).',
@@ -86,6 +87,7 @@ const TEXT = {
         `Clinical Genome Resource (ClinGen), ${a('https://clinicalgenome.org/', 'clinicalgenome.org')}, file of ${v.clingen}, CC0.`,
         `CPIC, Clinical Pharmacogenetics Implementation Consortium, ${a('https://cpicpgx.org/', 'cpicpgx.org')}, accessed ${v.cpic}, CC0.`,
         `Pharmacogenomic clinical annotations: ${a('https://www.clinpgx.org/', 'ClinPGx')} (formerly PharmGKB, Whirl-Carrillo et al., Clinical Pharmacology & Therapeutics, 2021), data of ${v.clinpgx}, licence ${a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}; ClinPGx does not approve or endorse this app. US drug labels: FDA, via ${a('https://open.fda.gov/', 'openFDA')} (public domain); openFDA asks not to rely on it for medical decisions.`,
+        `Variants in cancer: ${a('https://civicdb.org/', 'CIViC')} (Clinical Interpretation of Variants in Cancer, Griffith et al., Nature Genetics, 2017), data of ${v.civic}, public domain CC0.`,
         `French public medicines database, ${a('https://base-donnees-publique.medicaments.gouv.fr/', 'base-donnees-publique.medicaments.gouv.fr')}, data of ${v.bdpm}, including the opinions of the French National Authority for Health (clinical benefit and improvement ratings). This reuse is neither approved nor endorsed by ANSM, HAS or Assurance maladie.`,
         `Medicines authorised in the European Union: source ${a('https://www.ema.europa.eu/en/medicines/download-medicine-data', 'European Medicines Agency (EMA)')}, data of ${v.ema}, reproduced with acknowledgement of the source.`,
         'UniProt (CC BY 4.0); AlphaFold DB, EMBL-EBI and Google DeepMind (CC BY 4.0); STRING (CC BY 4.0, network filtered and redrawn); Reactome (CC0); Gene Ontology Consortium, via QuickGO (EMBL-EBI, CC BY 4.0); Open Targets Platform (CC0); ChEMBL, EMBL-EBI, via Open Targets (CC BY-SA 3.0).',
@@ -116,7 +118,7 @@ export async function renderAbout(app) {
   try { v = (await figures()).versions || {}; } catch { /* hors ligne sans cache : dates absentes */ }
   if (stale(my)) return;
   const fmt = (d) => (d ? esc(new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })) : '?');
-  const dates = Object.fromEntries(['orphanet', 'hpoFr', 'hgnc', 'clingen', 'cpic', 'clinpgx', 'bdpm', 'ema'].map((k) => [k, fmt(v[k])]));
+  const dates = Object.fromEntries(['orphanet', 'hpoFr', 'hgnc', 'clingen', 'cpic', 'clinpgx', 'civic', 'bdpm', 'ema'].map((k) => [k, fmt(v[k])]));
   app.innerHTML = `<div class="page about" lang="${lang}">
     <div class="page-head">
       <button class="back" aria-label="${lang === 'fr' ? 'Retour' : 'Back'}" data-back>‹</button>

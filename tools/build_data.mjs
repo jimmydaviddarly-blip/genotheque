@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { drugKey, substanceKey } from '../src/drugkey.js';
 import { readHas, readEma } from '../src/treatments.js';
 import { readClinPgx, unzipEntry } from '../src/clinpgx.js';
+import { readCivic } from '../src/civic.js';
 import { inflateRawSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -354,6 +355,21 @@ async function buildClinPgx() {
   console.log(`ClinPGx : ${Object.keys(data.genes).length} gènes, ${Object.keys(data.rs).length} variants rs`);
 }
 
+// ---------- Preuves cliniques sur les variants dans les cancers (CIViC, domaine public CC0) ----------
+
+async function buildCivic() {
+  const base = 'https://civicdb.org/downloads/nightly/nightly-';
+  const [ev, mp, va] = await Promise.all(['ClinicalEvidenceSummaries', 'MolecularProfileSummaries', 'VariantSummaries']
+    .map((n) => cached(`civic_${n}.tsv`, `${base}${n}.tsv`)));
+  const data = readCivic(ev, mp, va);
+  if (!data || Object.keys(data.genes).length < 100) throw new Error('CIViC : fichier inattendu');
+  // Fichiers publiés chaque nuit : la date est celle du téléchargement.
+  const date = (await stat(join(CACHE, 'civic_ClinicalEvidenceSummaries.tsv'))).mtime.toISOString().slice(0, 10);
+  await writeFile(join(OUT, 'civic_genes.json'), JSON.stringify({ date, genes: data.genes }));
+  await writeFile(join(OUT, 'civic_rs.json'), JSON.stringify({ date, rs: data.rs }));
+  console.log(`CIViC : ${Object.keys(data.genes).length} gènes, ${Object.keys(data.rs).length} variants rs`);
+}
+
 // ---------- Symptômes en français (traductions officielles de la Human Phenotype Ontology) ----------
 
 async function buildHpoFr() {
@@ -395,8 +411,10 @@ async function buildClinGen() {
 
 await mkdir(CACHE, { recursive: true });
 const echecs = [];
-for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['ClinPGx', buildClinPgx], ['Médicaments (BDPM)', buildBdpm], ['Médicaments européens (EMA)', buildEma],
+for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['ClinPGx', buildClinPgx], ['CIViC', buildCivic], ['Médicaments (BDPM)', buildBdpm], ['Médicaments européens (EMA)', buildEma],
   ['Dictionnaire HGNC', buildDictionary], ['Familles de gènes', buildFamilies], ['Orphanet', buildOrphanet]]) {
+  // « npm run data -- civic » ne reconstruit que les sources dont le nom contient ce mot.
+  if (process.argv[2] && !nom.toLowerCase().includes(process.argv[2].toLowerCase())) continue;
   try {
     await construire();
   } catch (err) {
@@ -428,6 +446,7 @@ async function buildFigures() {
       clingen: (await read('clingen.json')).date,
       cpic: (await read('cpic.json')).date,
       clinpgx: (await read('clinpgx_genes.json')).date,
+      civic: (await read('civic_genes.json')).date,
       bdpm: (await read('bdpm.json')).date,
       ema: (await read('ema.json')).date,
     },

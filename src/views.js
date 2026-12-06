@@ -3,6 +3,7 @@ import { suggest as suggestGenesLocal, preloadDictionary, completion } from './d
 import { drugKey, substanceKey } from './drugkey.js';
 import { SMR_LABEL, ASMR_LABEL, EMA_FLAGS } from './treatments.js';
 import { PGX_LEVEL, PGX_CATEGORY } from './clinpgx.js';
+import { CIVIC_LEVEL, CIVIC_TYPE, CIVIC_EFFECT, civicCounts, therapyText } from './civic.js';
 import { DRUG_TYPE, ACTION, matchBrands } from './drugs.js';
 import { POPULATIONS, significance, GENE_TYPES, EFFECTS, VAR_TYPES, HELP, DISCLAIMER, stageLabel, trialPhase, reviewStars, scoreReading, byOrgan, tpmLevel, HPO_CATEGORIES, symptomFrequency, CLINGEN_CLASS, MOI } from './texts.js';
 import { groupCancers, isGenericDisease, strengthOf } from './cancers.js';
@@ -231,7 +232,7 @@ const THEME_ICON = `<svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true">
   <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 
 // Nombre de bases distinctes de la page Sources (MyGene.info et MyVariant.info, simples relais, ne comptent pas).
-const BASES = 29;
+const BASES = 30;
 
 // Chiffres clés : comptés dans les données embarquées par `npm run data` (public/data/chiffres.json).
 function figuresHtml(f) {
@@ -260,6 +261,7 @@ const GUIDE = [
     ['Maladies liées, avis d\'experts', 'Open Targets, ClinGen'],
     ['Médicaments qui le ciblent, marques en France', 'ChEMBL, BDPM'],
     ['Effet sur les médicaments, notices américaines', 'CPIC, ClinPGx, FDA'],
+    ['Variants étudiés dans les cancers', 'CIViC'],
   ]],
   ['variant', '#/variant/rs1801133', 'rs1801133', [
     ['Fréquence dans neuf populations', 'gnomAD v4'],
@@ -567,6 +569,7 @@ export async function renderGene(app, symbol) {
     ${g.ensembl ? section('g-constraint', 'Tolérance aux variations', HELP.constraint, 'gnomAD v4 (Broad Institute)') : ''}
     ${section('g-cg', 'Maladies évaluées par des experts', HELP.clingen, 'ClinGen (domaine public CC0)')}
     ${section('g-cancers', 'Cancers liés à ce gène', HELP.cancers, 'Open Targets Platform (score d\'association de 0 à 1)')}
+    ${section('g-civic', 'Variants étudiés dans les cancers', HELP.civic, 'CIViC (civicdb.org), domaine public CC0')}
     ${section('g-dis', 'Maladies associées', HELP.diseases, 'Open Targets Platform')}
     ${section('g-drugs', 'Médicaments', HELP.drugsGene, 'Open Targets Platform (ChEMBL) ; France : base de données publique des médicaments, avis de la HAS ; Europe : Agence européenne des médicaments')}
     ${section('g-pgx', 'Gène et effet des médicaments', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0 ; ClinPGx (clinpgx.org), CC BY-SA 4.0')}
@@ -611,6 +614,7 @@ export async function renderGene(app, symbol) {
   loadOptional('g-pgx', Promise.all([api.cpic().catch(() => null), api.bdpm().catch(() => null), api.clinpgxGenes().catch(() => null)]),
     ([c, fr, cp]) => pgxBlock(c, g.symbol, fr) + clinpgxGeneBlock(cp?.genes?.[g.symbol], cp?.date), my);
   loadOptional('g-fda', api.fdaLabels(g.symbol), (d) => fdaBlock(d, g.symbol), my);
+  loadOptional('g-civic', api.civicGenes(), (d) => civicGeneBlock(d?.genes?.[g.symbol], d?.date, g.symbol), my);
   if (g.uniprot) load('g-3d', 'AlphaFold', api.alphafold(g.uniprot), protein3dBlock, my);
   loadOptional('g-net', api.partners(g.symbol), (p) => partnersBlock(p, g.symbol), my);
   if (g.uniprot) loadOptional('g-path', api.pathways(g.uniprot), pathwaysBlock, my);
@@ -856,6 +860,38 @@ const CPIC_LEVEL = {
   A: ['Recommandation forte', 'info', 'selon le CPIC, le génotype doit guider la prescription : dose ou médicament à adapter.'],
   B: ['Recommandation facultative', 'none', 'selon le CPIC, adapter la prescription au génotype est une option raisonnable.'],
 };
+
+// Preuves cliniques de CIViC : variant (ou combinaison), cancer, traitement, effet, niveau, lien vers la preuve.
+function civicItem(e) {
+  const [id, profile, , level, dir, sig, disease, therapies, inter, origin] = e;
+  const [label, tone] = CIVIC_LEVEL[level] || [level, 'none'];
+  const effect = t(CIVIC_EFFECT[sig] || sig);
+  const what = dir ? effect : t('ne confirme pas : {effet}', { effet: effect });
+  const th = therapies.length ? `${therapyText(therapies, inter, t)}${isEn() ? ': ' : ' : '}` : '';
+  const orig = origin === 'G' ? t('héritée') : origin === 'S' ? t('dans la tumeur') : '';
+  return `<li><div class="drug-row"><span><a class="drug-name" href="https://civicdb.org/links/evidence_items/${Number(id)}" target="_blank" rel="noopener"><strong>${esc(profile)} · ${esc(disease)}</strong></a><small>${esc(th + what)}${orig ? ` · ${esc(orig)}` : ''}</small></span><span class="tag ${tone}">${esc(t(label))}</span></div></li>`;
+}
+
+function civicList(list, shown = 6) {
+  return `<ul class="drugs">${list.slice(0, shown).map(civicItem).join('')}</ul>
+    ${list.length > shown ? `<details class="more"><summary>${seeMore(list.length - shown)}</summary><ul class="drugs">${list.slice(shown).map(civicItem).join('')}</ul></details>` : ''}`;
+}
+
+function civicBlock(list, date, intro) {
+  if (!list?.length) return '';
+  const counts = civicCounts(list).map(([k, n]) => `${esc(capFirst(t(CIVIC_TYPE[k])))}${isEn() ? ': ' : ' : '}${nf.format(n)}`).join(' · ');
+  return `<p class="prose">${esc(intro)}</p>
+    <p class="muted small">${counts}</p>
+    ${civicList(list)}
+    <p class="muted small">${t('Ces preuves décrivent des tumeurs étudiées et des groupes de patients. « Dans la tumeur » : variant acquis par les cellules du cancer, qui ne se transmet pas. Seul un médecin peut relier une preuve à une personne.')}</p>
+    <p class="muted small">${t('Noms des cancers et des traitements en anglais, comme dans CIViC.')} ${esc(t('Preuves cliniques CIViC, données du {date}, domaine public CC0.', { date: frDate(date) }))}</p>`;
+}
+
+const civicGeneBlock = (list, date, symbol) => civicBlock(list, date,
+  tn(list?.length || 0, 'Une preuve publiée relie un variant de {gene} à un cancer.', '{n} preuves publiées relient des variants de {gene} à des cancers.', { n: nf.format(list?.length || 0), gene: symbol }));
+
+const civicVariantBlock = (list, date) => civicBlock(list, date,
+  tn(list?.length || 0, 'Une preuve publiée relie ce variant à un cancer.', '{n} preuves publiées relient ce variant à des cancers.', { n: nf.format(list?.length || 0) }));
 
 // Annotations cliniques de ClinPGx : médicament, variant, type d'effet, niveau de preuve.
 const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1204,6 +1240,7 @@ export async function renderVariant(app, rsid) {
     </section>
     ${scoresBlock(hits)}
     ${section('v-pgx', 'Ce variant et les médicaments', HELP.pgxVariant, 'ClinPGx (clinpgx.org), CC BY-SA 4.0')}
+    ${section('v-civic', 'Ce variant dans les cancers', HELP.civic, 'CIViC (civicdb.org), domaine public CC0')}
     ${section('v-gwas', 'Caractères associés', HELP.gwas, 'GWAS Catalog (EBI)')}
     <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
       ${links([
@@ -1228,6 +1265,7 @@ export async function renderVariant(app, rsid) {
 
   loadOptional('v-pgx', Promise.all([api.clinpgxRs(), api.clinpgxGenes().catch(() => null)]),
     ([d, g]) => clinpgxVariantBlock(d, rs, genes.filter((x) => g?.genes?.[x]?.length)), my);
+  loadOptional('v-civic', api.civicRs(), (d) => civicVariantBlock(d?.rs?.[rs], d?.date), my);
   load('v-gwas', 'GWAS Catalog', api.gwas(rs), (d) => {
     if (!d.rows.length) return `<p class="muted">${t('Aucune association publiée pour ce variant.')}</p>`;
     // Les études se répètent sur un même trait : on garde la plus forte par trait.
@@ -1507,6 +1545,7 @@ const SOURCES = [
   ['Médicaments autorisés dans l\'Union européenne', 'Agence européenne des médicaments (EMA)', 'Reproduction autorisée, source citée', 'https://www.ema.europa.eu/en/medicines/download-medicine-data'],
   ['CPIC (pharmacogénétique)', 'Clinical Pharmacogenetics Implementation Consortium', 'Domaine public CC0', 'https://cpicpgx.org/'],
   ['ClinPGx, ex-PharmGKB (pharmacogénétique)', 'Université Stanford', 'CC BY-SA 4.0', 'https://www.clinpgx.org/'],
+  ['CIViC (variants dans les cancers)', 'Université Washington à Saint-Louis', 'Domaine public CC0', 'https://civicdb.org/'],
   ['Notices des médicaments américains (openFDA)', 'Food and Drug Administration (États-Unis)', 'Domaine public', 'https://open.fda.gov/'],
   ['Human Phenotype Ontology (symptômes)', 'Jackson Laboratory et Monarch Initiative', 'Libre, citation et version demandées ; traductions françaises officielles', 'https://hpo.jax.org/'],
   ['ClinGen (liens gène-maladie)', 'Clinical Genome Resource, NIH', 'Domaine public CC0, attribution demandée', 'https://clinicalgenome.org/'],

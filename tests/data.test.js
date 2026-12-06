@@ -17,7 +17,7 @@ test('le dictionnaire de gènes est complet', () => {
 test('les chiffres clés et les versions des données sont présents', () => {
   const c = lire('chiffres.json');
   assert.ok(c.genes >= 30000 && c.rares >= 10000 && c.symptoms >= 10000 && c.clingen >= 3000 && c.drugs >= 1500, JSON.stringify(c));
-  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'clinpgx', 'bdpm', 'ema']) assert.match(c.versions[k], date, `version ${k}`);
+  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'clinpgx', 'civic', 'bdpm', 'ema']) assert.match(c.versions[k], date, `version ${k}`);
 });
 
 test('la base des médicaments a sa date et des marques', () => {
@@ -62,4 +62,13 @@ test('ClinPGx : gènes et variants rs', () => {
   assert.ok(Object.keys(g.genes).length >= 30 && g.genes.CYP2D6?.length > 5);
   assert.ok(Object.keys(r.rs).length >= 1000);
   assert.ok(Object.values(r.rs).flat().every((e) => e.length === 6 && /^\d+$/.test(e[0]) && /^(1A|1B|2A|2B|3)$/.test(e[2])));
+});
+
+test('CIViC : gènes et variants rs', () => {
+  const g = lire('civic_genes.json');
+  const r = lire('civic_rs.json');
+  assert.match(g.date, date);
+  assert.ok(Object.keys(g.genes).length >= 200 && g.genes.BRAF?.length > 20);
+  assert.ok(Object.keys(r.rs).length >= 100);
+  assert.ok(Object.values(g.genes).flat().every((e) => e.length === 11 && Number.isInteger(e[0]) && /^[ABC]$/.test(e[3])));
 });

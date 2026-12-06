@@ -561,6 +561,8 @@ export const ema = () => local('ema.json');
 export const cpic = () => local('cpic.json');
 export const clinpgxGenes = () => local('clinpgx_genes.json');
 export const clinpgxRs = () => local('clinpgx_rs.json');
+export const civicGenes = () => local('civic_genes.json');
+export const civicRs = () => local('civic_rs.json');
 
 // Notices américaines (FDA, via openFDA, domaine public) qui citent le gène dans leur section de pharmacogénomique,
 // leurs indications ou leur encadré d'avertissement. On ne demande que le décompte par médicament (réponse légère).
