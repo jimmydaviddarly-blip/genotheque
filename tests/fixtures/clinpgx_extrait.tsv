@@ -1,0 +1,12 @@
+Clinical Annotation ID	Variant/Haplotypes	Gene	Level of Evidence	Level Override	Level Modifiers	Score	Phenotype Category	PMID Count	Evidence Count	Drug(s)	Phenotype(s)	Latest History Date (YYYY-MM-DD)	URL	Specialty Population
+981419266	HLA-B*15:02	HLA-B	1A		Tier 1 VIP	315.75	Toxicity	18	23	phenytoin	Drug Reaction with Eosinophilia and Systemic Symptoms;Severe Cutaneous Adverse Reactions;Stevens-Johnson Syndrome;Toxic Epidermal Necrolysis	2022-06-22	https://www.pharmgkb.org/clinicalAnnotation/981419266	Pediatric
+981202551	rs4244285	CYP2C19	3		Tier 1 VIP	3.0	Efficacy	2	2	cyclophosphamide;doxorubicin	Breast Neoplasms	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/981202551	
+981202562	rs4244285	CYP2C19	3		Tier 1 VIP	6.75	Toxicity	2	3	cyclophosphamide	Systemic lupus erythematosus	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/981202562	
+982040598	rs4244285	CYP2C19	3		Tier 1 VIP	2.0	Efficacy	2	4	prasugrel	Acute coronary syndrome	2024-05-28	https://www.pharmgkb.org/clinicalAnnotation/982040598	
+1449718271	rs4244285	CYP2C19	3		Tier 1 VIP	2.75	Toxicity	1	1	cyclophosphamide;doxorubicin;fluorouracil	Breast Neoplasms	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/1449718271	
+1444703063	rs4244285	CYP2C19	3		Tier 1 VIP	0.25	Toxicity	1	1	venlafaxine	Depression	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/1444703063	
+1444703076	rs4244285	CYP2C19	3		Tier 1 VIP	2.0	Metabolism/PK	1	1	etravirine	HIV infectious disease	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/1444703076	
+1447962874	rs4244285	CYP2C19	3		Tier 1 VIP	4.75	Metabolism/PK	2	3	nelfinavir	HIV infectious disease;Pancreatic Neoplasms	2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/1447962874	
+1043858794	CYP2C19*1, CYP2C19*2, CYP2C19*3, CYP2C19*8, CYP2C19*10, CYP2C19*17, CYP2C19*19, CYP2C19*25, CYP2C19*26	CYP2C19	1A		Tier 1 VIP	220.875	Metabolism/PK	17	21	clopidogrel		2021-05-10	https://www.pharmgkb.org/clinicalAnnotation/1043858794	
+655384674	rs396991	FCGR3A	3			3.0	Efficacy	4	4	rituximab		2021-03-24	https://www.pharmgkb.org/clinicalAnnotation/655384674	
+655385054	rs1800497	ANKK1;DRD2	4		Tier 1 VIP	-2.0	Efficacy	4	4	risperidone	Autism;Schizophrenia	2024-12-02	https://www.pharmgkb.org/clinicalAnnotation/655385054	Pediatric

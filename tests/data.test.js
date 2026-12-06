@@ -17,7 +17,7 @@ test('le dictionnaire de gènes est complet', () => {
 test('les chiffres clés et les versions des données sont présents', () => {
   const c = lire('chiffres.json');
   assert.ok(c.genes >= 30000 && c.rares >= 10000 && c.symptoms >= 10000 && c.clingen >= 3000 && c.drugs >= 1500, JSON.stringify(c));
-  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'bdpm', 'ema']) assert.match(c.versions[k], date, `version ${k}`);
+  for (const k of ['orphanet', 'hpoFr', 'clingen', 'cpic', 'clinpgx', 'bdpm', 'ema']) assert.match(c.versions[k], date, `version ${k}`);
 });
 
 test('la base des médicaments a sa date et des marques', () => {
@@ -53,4 +53,13 @@ test('ClinGen, CPIC et Orphanet contiennent ce qu\'on attend', () => {
 
 test('les symptômes sont traduits', () => {
   assert.ok(Object.keys(lire('hpo_fr.json')).length >= 10000);
+});
+
+test('ClinPGx : gènes et variants rs', () => {
+  const g = lire('clinpgx_genes.json');
+  const r = lire('clinpgx_rs.json');
+  assert.match(g.date, date);
+  assert.ok(Object.keys(g.genes).length >= 30 && g.genes.CYP2D6?.length > 5);
+  assert.ok(Object.keys(r.rs).length >= 1000);
+  assert.ok(Object.values(r.rs).flat().every((e) => e.length === 6 && /^\d+$/.test(e[0]) && /^(1A|1B|2A|2B|3)$/.test(e[2])));
 });

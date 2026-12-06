@@ -2,6 +2,7 @@ import * as api from './api.js';
 import { suggest as suggestGenesLocal, preloadDictionary, completion } from './dictionary.js';
 import { drugKey, substanceKey } from './drugkey.js';
 import { SMR_LABEL, ASMR_LABEL, EMA_FLAGS } from './treatments.js';
+import { PGX_LEVEL, PGX_CATEGORY } from './clinpgx.js';
 import { POPULATIONS, significance, GENE_TYPES, EFFECTS, VAR_TYPES, HELP, DISCLAIMER, stageLabel, trialPhase, reviewStars, scoreReading, byOrgan, tpmLevel, HPO_CATEGORIES, symptomFrequency, CLINGEN_CLASS, MOI } from './texts.js';
 import { groupCancers, isGenericDisease, strengthOf } from './cancers.js';
 import { cohortFrequencies, bestAllele } from './cohorts.js';
@@ -228,7 +229,7 @@ const THEME_ICON = `<svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true">
   <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 
 // Nombre de bases distinctes de la page Sources (MyGene.info et MyVariant.info, simples relais, ne comptent pas).
-const BASES = 27;
+const BASES = 29;
 
 // Chiffres clés : comptés dans les données embarquées par `npm run data` (public/data/chiffres.json).
 function figuresHtml(f) {
@@ -256,7 +257,7 @@ const GUIDE = [
     ['Variants classés par signification', 'ClinVar'],
     ['Maladies liées, avis d\'experts', 'Open Targets, ClinGen'],
     ['Médicaments qui le ciblent, marques en France', 'ChEMBL, BDPM'],
-    ['Effet sur les médicaments', 'CPIC'],
+    ['Effet sur les médicaments, notices américaines', 'CPIC, ClinPGx, FDA'],
   ]],
   ['variant', '#/variant/rs1801133', 'rs1801133', [
     ['Fréquence dans neuf populations', 'gnomAD v4'],
@@ -523,7 +524,8 @@ export async function renderGene(app, symbol) {
     ${section('g-cancers', 'Cancers liés à ce gène', HELP.cancers, 'Open Targets Platform (score d\'association de 0 à 1)')}
     ${section('g-dis', 'Maladies associées', HELP.diseases, 'Open Targets Platform')}
     ${section('g-drugs', 'Médicaments', HELP.drugsGene, 'Open Targets Platform (ChEMBL) ; France : base de données publique des médicaments, avis de la HAS ; Europe : Agence européenne des médicaments')}
-    ${section('g-pgx', 'Gène et effet des médicaments', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0')}
+    ${section('g-pgx', 'Gène et effet des médicaments', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0 ; ClinPGx (clinpgx.org), CC BY-SA 4.0')}
+    ${section('g-fda', 'Notices américaines qui citent ce gène', HELP.fda, 'FDA, via openFDA (domaine public)')}
     <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
       ${links([
         ['NCBI Gene', g.entrez && `https://www.ncbi.nlm.nih.gov/gene/${encodeURIComponent(g.entrez)}`],
@@ -561,7 +563,9 @@ export async function renderGene(app, symbol) {
 
   load('g-tissue', 'GTEx', api.tissueExpression(g.symbol), tissueBlock, my);
   loadOptional('g-wiki', api.geneWiki(g.entrez), wikiBlock, my);
-  loadOptional('g-pgx', Promise.all([api.cpic(), api.bdpm().catch(() => null)]), ([c, fr]) => pgxBlock(c, g.symbol, fr), my);
+  loadOptional('g-pgx', Promise.all([api.cpic().catch(() => null), api.bdpm().catch(() => null), api.clinpgxGenes().catch(() => null)]),
+    ([c, fr, cp]) => pgxBlock(c, g.symbol, fr) + clinpgxGeneBlock(cp?.genes?.[g.symbol], cp?.date), my);
+  loadOptional('g-fda', api.fdaLabels(g.symbol), (d) => fdaBlock(d, g.symbol), my);
   if (g.uniprot) load('g-3d', 'AlphaFold', api.alphafold(g.uniprot), protein3dBlock, my);
   loadOptional('g-net', api.partners(g.symbol), (p) => partnersBlock(p, g.symbol), my);
   if (g.uniprot) loadOptional('g-path', api.pathways(g.uniprot), pathwaysBlock, my);
@@ -807,6 +811,59 @@ const CPIC_LEVEL = {
   A: ['Recommandation forte', 'info', 'selon le CPIC, le génotype doit guider la prescription : dose ou médicament à adapter.'],
   B: ['Recommandation facultative', 'none', 'selon le CPIC, adapter la prescription au génotype est une option raisonnable.'],
 };
+
+// Annotations cliniques de ClinPGx : médicament, variant, type d'effet, niveau de preuve.
+const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const pgxCats = (cats) => cats.map((c) => t(PGX_CATEGORY[c] || c)).join(', ');
+
+function pgxItem([id, variant, level, cats, drugs, phenos], showVariant) {
+  const [label, tone] = PGX_LEVEL[level] || [level, 'none'];
+  const name = `<strong>${esc(drugs.map(capFirst).join(', ') || variant)}</strong>`;
+  const link = /^\d+$/.test(id) ? `https://www.clinpgx.org/clinicalAnnotation/${id}` : '';
+  const what = [showVariant ? esc(variant) : '', esc(pgxCats(cats))].filter(Boolean).join(' · ');
+  const where = phenos.length ? `<small>${enNoteHtml()} ${esc(phenos.slice(0, 3).join(', '))}</small>` : '';
+  return `<li><div class="drug-row"><span>${link ? `<a class="drug-name" href="${link}" target="_blank" rel="noopener">${name}</a>` : name}<small>${what}</small>${where}</span><span class="tag ${tone}">${esc(t(label))}</span></div></li>`;
+}
+
+function pgxList(list, showVariant, shown = 6) {
+  const item = (e) => pgxItem(e, showVariant);
+  return `<ul class="drugs">${list.slice(0, shown).map(item).join('')}</ul>
+    ${list.length > shown ? `<details class="more"><summary>${seeMore(list.length - shown)}</summary><ul class="drugs">${list.slice(shown).map(item).join('')}</ul></details>` : ''}`;
+}
+
+const pgxSource = (date) => `<p class="muted small">${esc(t('Annotations cliniques ClinPGx (ex-PharmGKB), données du {date}, licence CC BY-SA 4.0.', { date: frDate(date) }))}</p>`;
+
+function clinpgxGeneBlock(list, date) {
+  if (!list?.length) return '';
+  return `<h3>${t('Associations publiées (ClinPGx)')}</h3>
+    <p class="muted small">${t('Variants de ce gène reliés à un effet sur un médicament, avec un niveau de preuve fort ou modéré.')}</p>
+    ${pgxList(list, true)}${pgxSource(date)}`;
+}
+
+// strongGenes : gènes du variant qui ont des associations fortes ou modérées, souvent décrites par groupes
+// d'allèles (CYP2C19*2) plutôt que par numéro rs : on renvoie vers leur fiche.
+function clinpgxVariantBlock(data, rs, strongGenes) {
+  const list = data?.rs?.[rs] || [];
+  if (!list.length && !strongGenes.length) return '';
+  const pointer = strongGenes.length ? `<p class="muted small">${t('Les associations les plus solides de {genes} portent souvent sur des groupes d\'allèles (par exemple {gene}*2) plutôt que sur un seul numéro rs : voir', { genes: esc(strongGenes.join(', ')), gene: esc(strongGenes[0]) })} ${strongGenes.map((g) => `<a href="#/gene/${encodeURIComponent(g)}">${t('la fiche du gène {gene}', { gene: esc(g) })}</a>`).join(', ')}.</p>` : '';
+  if (!list.length) return `<p class="prose">${t('Aucune association publiée ne cite ce numéro rs.')}</p>${pointer}${pgxSource(data.date)}`;
+  return `<p class="prose">${esc(tn(list.length, 'Une association publiée relie ce variant à un médicament.', '{n} associations publiées relient ce variant à des médicaments.', { n: nf.format(list.length) }))}</p>
+    ${pgxList(list, false)}
+    ${pointer}
+    <p class="muted small">${t('Une association dit ce que les études ont observé chez des groupes de patients. Seul un médecin peut en tirer une conséquence, après un test génétique prescrit.')}</p>
+    ${pgxSource(data.date)}`;
+}
+
+// Notices américaines qui citent le gène : nom du médicament, nombre de notices, lien vers DailyMed.
+function fdaBlock(d, symbol) {
+  if (!d?.rows?.length) return '';
+  const item = (r) => `<li><div class="drug-row"><span><a class="drug-name" href="https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&amp;query=${encodeURIComponent(r.name.toLowerCase())}" target="_blank" rel="noopener"><strong>${esc(capFirst(r.name.toLowerCase()))}</strong></a><small>${esc(tn(r.count, '{n} notice', '{n} notices', { n: nf.format(r.count) }))}</small></span></div></li>`;
+  const upd = /^\d{4}-\d{2}-\d{2}$/.test(d.updated) ? d.updated : '';
+  return `<p class="prose">${esc(tn(d.rows.length, 'Une notice américaine cite {gene} dans sa section de pharmacogénomique, ses indications ou ses avertissements.', 'Des notices américaines de {n} médicaments citent {gene} dans leur section de pharmacogénomique, leurs indications ou leurs avertissements.', { n: nf.format(d.rows.length), gene: symbol }))}</p>
+    <ul class="drugs">${d.rows.slice(0, 8).map(item).join('')}</ul>
+    ${d.rows.length > 8 ? `<details class="more"><summary>${seeMore(d.rows.length - 8)}</summary><ul class="drugs">${d.rows.slice(8).map(item).join('')}</ul></details>` : ''}
+    <p class="muted small">${t('Notices des États-Unis, en anglais : elles peuvent différer des notices françaises.')} ${upd ? esc(t('Données openFDA du {date}.', { date: frDate(upd) })) : ''}</p>`;
+}
 
 function pgxBlock(c, symbol, fr) {
   const pairs = c?.genes?.[symbol];
@@ -1101,6 +1158,7 @@ export async function renderVariant(app, rsid) {
       <p class="source">${t('Source :')} ${t('ClinVar (NCBI), via MyVariant.info')}</p>
     </section>
     ${scoresBlock(hits)}
+    ${section('v-pgx', 'Ce variant et les médicaments', HELP.pgxVariant, 'ClinPGx (clinpgx.org), CC BY-SA 4.0')}
     ${section('v-gwas', 'Caractères associés', HELP.gwas, 'GWAS Catalog (EBI)')}
     <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
       ${links([
@@ -1108,6 +1166,7 @@ export async function renderVariant(app, rsid) {
         ['ClinVar', `https://www.ncbi.nlm.nih.gov/clinvar/?term=${rs}`],
         ['gnomAD', `https://gnomad.broadinstitute.org/variant/${rs}?dataset=gnomad_r4`],
         ['GWAS Catalog', `https://www.ebi.ac.uk/gwas/variants/${rs}`],
+        ['ClinPGx', `https://www.clinpgx.org/variant/${rs}`],
         ['Ensembl', `https://www.ensembl.org/Homo_sapiens/Variation/Explore?v=${rs}`],
       ])}
     </section>
@@ -1122,6 +1181,8 @@ export async function renderVariant(app, rsid) {
     return `<p class="muted small">${t('Allèle mesuré :')} <code>${esc(v.alt)}</code></p>${freqBlock('Génomes', v.genome)}${freqBlock('Exomes', v.exome)}`;
   }, my);
 
+  loadOptional('v-pgx', Promise.all([api.clinpgxRs(), api.clinpgxGenes().catch(() => null)]),
+    ([d, g]) => clinpgxVariantBlock(d, rs, genes.filter((x) => g?.genes?.[x]?.length)), my);
   load('v-gwas', 'GWAS Catalog', api.gwas(rs), (d) => {
     if (!d.rows.length) return `<p class="muted">${t('Aucune association publiée pour ce variant.')}</p>`;
     // Les études se répètent sur un même trait : on garde la plus forte par trait.
@@ -1252,6 +1313,8 @@ const SOURCES = [
   ['Base de données publique des médicaments (dont avis de la HAS)', 'ANSM, HAS, Assurance maladie', 'Réutilisation libre, source et date citées ; aucune caution de ces organismes', 'https://base-donnees-publique.medicaments.gouv.fr/'],
   ['Médicaments autorisés dans l\'Union européenne', 'Agence européenne des médicaments (EMA)', 'Reproduction autorisée, source citée', 'https://www.ema.europa.eu/en/medicines/download-medicine-data'],
   ['CPIC (pharmacogénétique)', 'Clinical Pharmacogenetics Implementation Consortium', 'Domaine public CC0', 'https://cpicpgx.org/'],
+  ['ClinPGx, ex-PharmGKB (pharmacogénétique)', 'Université Stanford', 'CC BY-SA 4.0', 'https://www.clinpgx.org/'],
+  ['Notices des médicaments américains (openFDA)', 'Food and Drug Administration (États-Unis)', 'Domaine public', 'https://open.fda.gov/'],
   ['Human Phenotype Ontology (symptômes)', 'Jackson Laboratory et Monarch Initiative', 'Libre, citation et version demandées ; traductions françaises officielles', 'https://hpo.jax.org/'],
   ['ClinGen (liens gène-maladie)', 'Clinical Genome Resource, NIH', 'Domaine public CC0, attribution demandée', 'https://clinicalgenome.org/'],
   ['STRING (partenaires des protéines)', 'Consortium STRING (SIB, CPR, EMBL)', 'CC BY 4.0', 'https://string-db.org/'],

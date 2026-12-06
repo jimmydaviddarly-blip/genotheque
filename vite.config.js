@@ -6,6 +6,7 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 
 // Seules les bases consultées par l'appli peuvent être jointes, et aucun script venu d'ailleurs ne s'exécute.
 const APIS = [
+  'https://api.fda.gov',
   'https://mygene.info', 'https://myvariant.info', 'https://api.platform.opentargets.org', 'https://gnomad.broadinstitute.org',
   'https://www.wikidata.org', 'https://query.wikidata.org', 'https://fr.wikipedia.org', 'https://en.wikipedia.org',
   'https://eutils.ncbi.nlm.nih.gov', 'https://rest.uniprot.org', 'https://www.ebi.ac.uk', 'https://alphafold.ebi.ac.uk',

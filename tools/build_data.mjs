@@ -8,6 +8,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drugKey, substanceKey } from '../src/drugkey.js';
 import { readHas, readEma } from '../src/treatments.js';
+import { readClinPgx, unzipEntry } from '../src/clinpgx.js';
+import { inflateRawSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'tools', 'cache');
@@ -331,6 +333,27 @@ async function buildCpic() {
   console.log(`CPIC : ${Object.keys(genes).length} gènes`);
 }
 
+// ---------- Annotations cliniques de pharmacogénétique (ClinPGx, ex-PharmGKB, CC BY-SA 4.0) ----------
+
+async function buildClinPgx() {
+  const file = join(CACHE, 'clinpgx_clinicalAnnotations.zip');
+  try { await access(file); } catch {
+    const res = await fetchRetry('https://api.clinpgx.org/v1/download/file/data/clinicalAnnotations.zip');
+    if (!res.ok) throw new Error(`ClinPGx : HTTP ${res.status}`);
+    await writeFile(file, Buffer.from(await res.arrayBuffer()));
+  }
+  const buf = await readFile(file);
+  const tsv = unzipEntry(buf, 'clinical_annotations.tsv', inflateRawSync);
+  const data = tsv && readClinPgx(tsv.toString('utf8'));
+  if (!data || Object.keys(data.genes).length < 20) throw new Error('ClinPGx : fichier inattendu');
+  // La date de publication est le nom d'un fichier de l'archive (« CREATED_2025-07-05.txt »).
+  const date = buf.toString('latin1').match(/CREATED_(\d{4}-\d{2}-\d{2})\.txt/)?.[1] || new Date().toISOString().slice(0, 10);
+  // Deux fichiers : les gènes (petit, fiche gène) et les variants rs (fiche variant).
+  await writeFile(join(OUT, 'clinpgx_genes.json'), JSON.stringify({ date, genes: data.genes }));
+  await writeFile(join(OUT, 'clinpgx_rs.json'), JSON.stringify({ date, rs: data.rs }));
+  console.log(`ClinPGx : ${Object.keys(data.genes).length} gènes, ${Object.keys(data.rs).length} variants rs`);
+}
+
 // ---------- Symptômes en français (traductions officielles de la Human Phenotype Ontology) ----------
 
 async function buildHpoFr() {
@@ -372,7 +395,7 @@ async function buildClinGen() {
 
 await mkdir(CACHE, { recursive: true });
 const echecs = [];
-for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['Médicaments (BDPM)', buildBdpm], ['Médicaments européens (EMA)', buildEma],
+for (const [nom, construire] of [['HPO', buildHpoFr], ['ClinGen', buildClinGen], ['CPIC', buildCpic], ['ClinPGx', buildClinPgx], ['Médicaments (BDPM)', buildBdpm], ['Médicaments européens (EMA)', buildEma],
   ['Dictionnaire HGNC', buildDictionary], ['Familles de gènes', buildFamilies], ['Orphanet', buildOrphanet]]) {
   try {
     await construire();
@@ -404,6 +427,7 @@ async function buildFigures() {
       hgnc: (await stat(join(CACHE, 'hgnc_complete_set.txt')).catch(() => null))?.mtime.toISOString().slice(0, 10) || '',
       clingen: (await read('clingen.json')).date,
       cpic: (await read('cpic.json')).date,
+      clinpgx: (await read('clinpgx_genes.json')).date,
       bdpm: (await read('bdpm.json')).date,
       ema: (await read('ema.json')).date,
     },

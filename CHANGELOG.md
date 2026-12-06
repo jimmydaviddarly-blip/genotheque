@@ -4,6 +4,20 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.10.0 · 2026-12-06
+
+### Nouveau
+- **Associations publiées entre gènes et médicaments (ClinPGx, ex-PharmGKB, CC BY-SA 4.0).** Sur la fiche d'un gène, la carte « Gène et effet des médicaments » ajoute aux recommandations du CPIC les associations de preuve forte ou modérée (niveaux 1A à 2B) : médicament, variants ou allèles en cause, type d'effet (efficacité, effets indésirables, dose, devenir dans le corps), maladie étudiée, lien vers l'annotation.
+- **Ce variant et les médicaments** : nouvelle carte de la fiche variant, avec les associations publiées qui citent ce numéro rs (niveaux 1A à 3). Quand les preuves les plus solides portent sur des groupes d'allèles (par exemple CYP2C19*2), la carte renvoie vers la fiche du gène. Un rappel dit qu'une association décrit des groupes de patients, pas une personne.
+- **Notices américaines qui citent ce gène (FDA, via openFDA, domaine public)** : sur la fiche d'un gène, les médicaments dont la notice américaine cite le gène dans sa section de pharmacogénomique, ses indications ou ses avertissements, avec le nombre de notices et un lien vers DailyMed.
+- Les données de ClinPGx sont embarquées et mises à jour chaque mois avec les autres (fichier public du 5 juillet 2025, le dernier publié). La liste de la FDA est lue en direct.
+- 29 bases citées ; 84 tests automatiques.
+
+### Écarté
+- **Guide to Pharmacology (IUPHAR)** : ses services et ses fichiers demandent désormais une clé personnelle.
+
+*English: published gene-drug associations from ClinPGx (formerly PharmGKB) on gene and variant pages, and US drug labels (openFDA) that mention the gene.*
+
 ## 0.9.0 · 2026-12-06
 
 ### Nouveau

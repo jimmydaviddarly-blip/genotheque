@@ -5,6 +5,7 @@ import { getLang } from './i18n.js';
 import { splitNotation, pickTranscripts, clinvarCandidates, rsByClinvarId, rsFromVep } from './hgvs.js';
 import { readConstraint } from './constraint.js';
 import { readAtlas } from './atlas.js';
+import { substanceKey } from './drugkey.js';
 
 const memo = new Map();
 
@@ -537,6 +538,28 @@ export const bdpm = () => local('bdpm.json');
 export const has = () => local('has.json');
 export const ema = () => local('ema.json');
 export const cpic = () => local('cpic.json');
+export const clinpgxGenes = () => local('clinpgx_genes.json');
+export const clinpgxRs = () => local('clinpgx_rs.json');
+
+// Notices américaines (FDA, via openFDA, domaine public) qui citent le gène dans leur section de pharmacogénomique,
+// leurs indications ou leur encadré d'avertissement. On ne demande que le décompte par médicament (réponse légère).
+// Aucun résultat : openFDA répond 404, la carte disparaît.
+export async function fdaLabels(symbol) {
+  if (!/^[A-Za-z0-9-]{2,20}$/.test(symbol)) return null;
+  const q = `"${symbol}"`;
+  const search = `pharmacogenomics:${q}+indications_and_usage:${q}+boxed_warning:${q}`;
+  const d = await getJSON(`https://api.fda.gov/drug/label.json?search=${encodeURIComponent(search).replace(/%2B/g, '+')}&count=openfda.generic_name.exact`);
+  // « CLOPIDOGREL BISULFATE » et « CLOPIDOGREL » : une seule ligne, sous le nom le plus court.
+  const bySub = new Map();
+  for (const r of Array.isArray(d?.results) ? d.results : []) {
+    if (typeof r.term !== 'string' || !r.term || !Number.isFinite(r.count)) continue;
+    const key = substanceKey(r.term) || r.term;
+    const prev = bySub.get(key);
+    bySub.set(key, prev ? { name: r.term.length < prev.name.length ? r.term : prev.name, count: prev.count + r.count } : { name: r.term, count: r.count });
+  }
+  const rows = [...bySub.values()].sort((a, b) => b.count - a.count);
+  return rows.length ? { rows, updated: typeof d.meta?.last_updated === 'string' ? d.meta.last_updated : '' } : null;
+}
 
 // ---------- Symptômes (Human Phenotype Ontology, via l'API du Jackson Laboratory) ----------
 
