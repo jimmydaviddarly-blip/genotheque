@@ -1009,4 +1009,7 @@ export const EN = {
   "Memorial Sloan Kettering et partenaires ; données du National Cancer Institute": "Memorial Sloan Kettering and partners; National Cancer Institute data",
   "Accès libre, citation demandée": "Open access, citation requested",
   "L'Atlas du génome du cancer (TCGA, institut national du cancer des États-Unis) a lu l'ADN de plus de 10 000 tumeurs de 32 types de cancer, en le comparant à l'ADN sain de chaque patient. cBioPortal (Memorial Sloan Kettering) met ces résultats en ligne. On voit ici dans quelle part des tumeurs de chaque cancer ce gène porte une mutation, et quelles mutations reviennent le plus. Ce sont des mutations acquises par la tumeur, pas des variants hérités.": "The Cancer Genome Atlas (TCGA, US National Cancer Institute) read the DNA of more than 10,000 tumours from 32 cancer types, comparing it with each patient's healthy DNA. cBioPortal (Memorial Sloan Kettering) publishes these results. This shows in what share of tumours of each cancer this gene carries a mutation, and which mutations come up most often. These are mutations acquired by the tumour, not inherited variants.",
+  "Sommaire de la fiche": "Page contents",
+  "Activité": "Activity",
+  "Variants": "Variants",
 };

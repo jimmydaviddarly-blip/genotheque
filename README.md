@@ -40,6 +40,7 @@ Et aussi :
 - **Une explication simple** derrière chaque bouton « ? », pour lire une fiche sans être spécialiste.
 - **Favoris** et **lien de partage** pour chaque fiche.
 - **Clair ou sombre**, au choix ; **hors ligne** pour l'Explorer et le dictionnaire.
+- **Sommaire de la fiche gène** : une ligne de pastilles mène à chaque partie ; les cartes se chargent quand elles approchent de l'écran.
 - **Sur ordinateur**, la recherche, les fiches récentes et les favoris restent à gauche, la fiche s'ouvre à droite sur deux colonnes : on passe d'un gène à l'autre sans perdre sa liste.
 
 Chaque carte cite sa base et renvoie vers la page d'origine : les chercheurs retrouvent les identifiants standards (HGNC, Ensembl, UniProt, MONDO, ORPHA, rsID) et la source exacte de chaque information.

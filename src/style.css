@@ -291,6 +291,12 @@ h3 .big { font-size: 1.3rem; color: var(--accent); }
 .drug-row .tag { flex: none; max-width: 45%; text-align: center; }
 .drug-name { color: var(--ink); text-decoration: none; }
 .fr-brands a, .eu-ema a, .fr-has a { color: var(--accent); }
+/* Sommaire de la fiche : une ligne de pastilles qui défile sur téléphone, plusieurs lignes sur ordinateur. */
+.toc { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 2px 0; }
+.toc::-webkit-scrollbar { display: none; }
+.toc .chip { flex: none; padding: 6px 12px; font-size: 0.85rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+@media (min-width: 900px) { .toc { flex-wrap: wrap; overflow: visible; } }
+.page .card { scroll-margin-top: 12px; }
 .tcga { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; }
 .tcga li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(40px, 1fr) 3.2rem; align-items: center; gap: 10px; font-size: 0.9rem; }
 .tcga li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

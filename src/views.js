@@ -80,6 +80,49 @@ let seq = 0;
 export const begin = () => ++seq;
 export const stale = (my) => my !== seq;
 
+// Carte chargée seulement quand elle approche de l'écran : la fiche s'ouvre avec quelques appels au lieu de
+// vingt-cinq, et les cartes du bas partent pendant qu'on lit le haut. Sans IntersectionObserver, tout part.
+export function whenNear(id, start, my = seq) {
+  const el = document.getElementById(id);
+  if (!el || typeof IntersectionObserver === 'undefined') { start(); return; }
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    if (!stale(my)) start();
+  }, { rootMargin: '700px 0px' });
+  io.observe(el);
+}
+
+// Sommaire d'une fiche : [libellé, identifiants des cartes visées, dans l'ordre]. Un clic va à la première
+// carte encore présente ; une entrée dont toutes les cartes ont été retirées disparaît.
+export function tocHtml(entries) {
+  return `<nav class="toc" aria-label="${t('Sommaire de la fiche')}">${entries
+    .filter(([, ids]) => ids.length)
+    .map(([label, ids]) => `<button type="button" class="chip" data-toc="${esc(ids.join(' '))}">${esc(t(label))}</button>`).join('')}</nav>`;
+}
+
+// Les cartes au-dessus se remplissent pendant le saut et poussent la carte visée vers le bas : on la garde
+// en haut de l'écran tant que la page grandit, au plus 3 secondes, et on lâche dès que l'on fait défiler soi-même.
+function goToCard(card) {
+  if (!card) return;
+  card.scrollIntoView({ block: 'start' });
+  if (typeof ResizeObserver === 'undefined') return;
+  const page = card.parentElement;
+  const evs = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  let timer = 0;
+  const ro = new ResizeObserver(() => card.isConnected && card.scrollIntoView({ block: 'start' }));
+  const end = () => { ro.disconnect(); clearTimeout(timer); evs.forEach((ev) => removeEventListener(ev, end, true)); };
+  evs.forEach((ev) => addEventListener(ev, end, { capture: true, passive: true }));
+  timer = setTimeout(end, 3000);
+  ro.observe(page);
+}
+
+function tocPrune() {
+  document.querySelectorAll('[data-toc]').forEach((b) => {
+    if (!b.dataset.toc.split(' ').some((id) => document.getElementById(id))) b.remove();
+  });
+}
+
 function fill(id, html, my = seq) {
   const el = document.getElementById(id);
   if (el && !stale(my)) el.innerHTML = html;
@@ -177,7 +220,7 @@ function parentOf(hash) {
 
 export function bindCommon(root) {
   root.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-help],[data-fav],[data-back],[data-share],[data-af],[data-lang],[data-theme-set],[data-look-set]');
+    const el = e.target.closest('[data-help],[data-fav],[data-back],[data-share],[data-af],[data-lang],[data-theme-set],[data-look-set],[data-toc]');
     if (!el) return;
     if (el.dataset.themeSet || el.dataset.lookSet) {
       // Le bouton de l'accueil bascule entre clair et sombre ; ceux de Sources donnent aussi « Automatique ».
@@ -191,6 +234,9 @@ export function bindCommon(root) {
       // main.js redessine la page et les onglets dans la nouvelle langue.
       setLang(el.dataset.lang);
       window.dispatchEvent(new Event('langchange'));
+    } else if (el.dataset.toc) {
+      const id = el.dataset.toc.split(' ').find((x) => document.getElementById(x));
+      goToCard(document.getElementById(id)?.closest('.card'));
     } else if (el.dataset.af) {
       show3d(el);
     } else if (el.dataset.share) {
@@ -546,6 +592,15 @@ export async function renderGene(app, symbol) {
   const where = g.pos ? t('Chromosome {chr}, de {start} à {end} ({kb} kb)', { chr: g.pos.chr, start: nf.format(g.pos.start), end: nf.format(g.pos.end), kb: nf.format(Math.round((g.pos.end - g.pos.start) / 1000)) }) : '';
   app.innerHTML = `<div class="page">
     ${pageHead({ kind: 'gene', id: g.symbol, label: 'Gène', title: g.symbol, subtitle: g.name })}
+    ${tocHtml([
+      ['Protéine', ['g-prot', 'g-go', 'g-atlas', 'g-3d', 'g-net', 'g-path'].filter((id) => id !== 'g-atlas' || g.ensembl)],
+      ['Activité', ['g-tissue']],
+      ['Variants', ['g-clin', 'g-constraint']],
+      ['Maladies', ['g-cg', 'g-dis']],
+      ['Cancers', ['g-cancers', 'g-tcga', 'g-civic']],
+      ['Médicaments', ['g-drugs', 'g-pgx', 'g-fda']],
+      ['Aller plus loin', ['g-links']],
+    ])}
     <section class="card">
       <header class="card-head"><h2>${t('En bref')}</h2><button class="help-btn" aria-label="${t('Explication')}" data-help="gene">?</button></header>
       <p class="help" id="help-gene" hidden>${esc(t(HELP.gene))}</p>
@@ -575,7 +630,7 @@ export async function renderGene(app, symbol) {
     ${section('g-drugs', 'Médicaments', HELP.drugsGene, 'Open Targets Platform (ChEMBL) ; France : base de données publique des médicaments, avis de la HAS ; Europe : Agence européenne des médicaments')}
     ${section('g-pgx', 'Gène et effet des médicaments', HELP.pgx, 'CPIC (cpicpgx.org), domaine public CC0 ; ClinPGx (clinpgx.org), CC BY-SA 4.0')}
     ${section('g-fda', 'Notices américaines qui citent ce gène', HELP.fda, 'FDA, via openFDA (domaine public)')}
-    <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header>
+    <section class="card"><header class="card-head"><h2>${t('Aller plus loin')}</h2></header><div id="g-links"></div>
       ${links([
         ['NCBI Gene', g.entrez && `https://www.ncbi.nlm.nih.gov/gene/${encodeURIComponent(g.entrez)}`],
         ['Ensembl', g.ensembl && `https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${encodeURIComponent(g.ensembl)}`],
@@ -595,46 +650,66 @@ export async function renderGene(app, symbol) {
     : `<p class="muted">${t('Pas de protéine vérifiée pour ce gène.')}</p>`), my);
 
   loadOptional('g-go', g.uniprot ? api.geneOntology(g.uniprot) : Promise.resolve(null), goBlock, my);
-  if (g.ensembl) loadOptional('g-atlas', api.proteinAtlas(g.ensembl), atlasBlock, my);
-  if (g.ensembl) loadOptional('g-constraint', api.geneConstraint(g.ensembl), constraintBlock, my);
+  if (g.ensembl) whenNear('g-atlas', () => loadOptional('g-atlas', api.proteinAtlas(g.ensembl), atlasBlock, my), my);
+  if (g.ensembl) whenNear('g-constraint', () => loadOptional('g-constraint', api.geneConstraint(g.ensembl), constraintBlock, my), my);
 
-  load('g-clin', 'ClinVar', api.clinvarCounts(g.symbol), (c) => {
-    const rows = [
-      ['Pathogènes', c.pathogenic, 'bad'],
-      ['Probablement pathogènes', c.likely_pathogenic, 'bad'],
-      ['Signification incertaine', c.uncertain, 'mixed'],
-      ['Probablement bénins', c.likely_benign, 'good'],
-      ['Bénins', c.benign, 'good'],
-    ];
-    const max = Math.max(1, ...rows.map((r) => r[1]));
-    return `<ul class="counts">${rows.map(([l, n, tone]) => `<li><span>${t(l)}</span><span class="bar ${tone}"><i style="width:${(n / max) * 100}%"></i></span><span class="num">${nf.format(n)}</span></li>`).join('')}</ul>`;
+  whenNear('g-clin', () => {
+    load('g-clin', 'ClinVar', api.clinvarCounts(g.symbol), (c) => {
+      const rows = [
+        ['Pathogènes', c.pathogenic, 'bad'],
+        ['Probablement pathogènes', c.likely_pathogenic, 'bad'],
+        ['Signification incertaine', c.uncertain, 'mixed'],
+        ['Probablement bénins', c.likely_benign, 'good'],
+        ['Bénins', c.benign, 'good'],
+      ];
+      const max = Math.max(1, ...rows.map((r) => r[1]));
+      return `<ul class="counts">${rows.map(([l, n, tone]) => `<li><span>${t(l)}</span><span class="bar ${tone}"><i style="width:${(n / max) * 100}%"></i></span><span class="num">${nf.format(n)}</span></li>`).join('')}</ul>`;
+    }, my);
   }, my);
-
-  load('g-tissue', 'GTEx', api.tissueExpression(g.symbol), tissueBlock, my);
-  loadOptional('g-wiki', api.geneWiki(g.entrez), wikiBlock, my);
-  loadOptional('g-pgx', Promise.all([api.cpic().catch(() => null), api.bdpm().catch(() => null), api.clinpgxGenes().catch(() => null)]),
-    ([c, fr, cp]) => pgxBlock(c, g.symbol, fr) + clinpgxGeneBlock(cp?.genes?.[g.symbol], cp?.date), my);
-  loadOptional('g-fda', api.fdaLabels(g.symbol), (d) => fdaBlock(d, g.symbol), my);
-  if (g.entrez) loadOptional('g-tcga', Promise.all([api.tcgaMutations(g.entrez), api.civicRs().catch(() => null)]), ([d, c]) => tcgaBlock(d, g.symbol, c), my);
-  loadOptional('g-civic', api.civicGenes(), (d) => civicGeneBlock(d?.genes?.[g.symbol], d?.date, g.symbol), my);
-  if (g.uniprot) load('g-3d', 'AlphaFold', api.alphafold(g.uniprot), protein3dBlock, my);
-  loadOptional('g-net', api.partners(g.symbol), (p) => partnersBlock(p, g.symbol), my);
-  if (g.uniprot) loadOptional('g-path', api.pathways(g.uniprot), pathwaysBlock, my);
-  loadOptional('g-cg', api.clingen().then(async (c) => {
-    const named = await api.withFrenchDiseaseNames({ rows: clingenRows(c, c.byGene[g.symbol]) });
-    return [named.rows, c];
-  }), ([rows, c]) => clingenBlock(rows, 'gene', c), my);
-
+  whenNear('g-tissue', () => {
+    load('g-tissue', 'GTEx', api.tissueExpression(g.symbol), tissueBlock, my);
+  }, my);
+  whenNear('g-wiki', () => {
+    loadOptional('g-wiki', api.geneWiki(g.entrez), wikiBlock, my);
+  }, my);
+  whenNear('g-pgx', () => {
+    loadOptional('g-pgx', Promise.all([api.cpic().catch(() => null), api.bdpm().catch(() => null), api.clinpgxGenes().catch(() => null)]),
+      ([c, fr, cp]) => pgxBlock(c, g.symbol, fr) + clinpgxGeneBlock(cp?.genes?.[g.symbol], cp?.date), my);
+  }, my);
+  whenNear('g-fda', () => {
+    loadOptional('g-fda', api.fdaLabels(g.symbol), (d) => fdaBlock(d, g.symbol), my);
+  }, my);
+  if (g.entrez) whenNear('g-tcga', () => {
+    loadOptional('g-tcga', Promise.all([api.tcgaMutations(g.entrez), api.civicRs().catch(() => null)]), ([d, c]) => tcgaBlock(d, g.symbol, c), my);
+  }, my);
+  whenNear('g-civic', () => {
+    loadOptional('g-civic', api.civicGenes(), (d) => civicGeneBlock(d?.genes?.[g.symbol], d?.date, g.symbol), my);
+  }, my);
+  if (g.uniprot) whenNear('g-3d', () => {
+    load('g-3d', 'AlphaFold', api.alphafold(g.uniprot), protein3dBlock, my);
+  }, my);
+  whenNear('g-net', () => {
+    loadOptional('g-net', api.partners(g.symbol), (p) => partnersBlock(p, g.symbol), my);
+  }, my);
+  if (g.uniprot) whenNear('g-path', () => {
+    loadOptional('g-path', api.pathways(g.uniprot), pathwaysBlock, my);
+  }, my);
+  whenNear('g-cg', () => {
+    loadOptional('g-cg', api.clingen().then(async (c) => {
+      const named = await api.withFrenchDiseaseNames({ rows: clingenRows(c, c.byGene[g.symbol]) });
+      return [named.rows, c];
+    }), ([rows, c]) => clingenBlock(rows, 'gene', c), my);
+  }, my);
   if (g.ensembl) {
-    loadOptional('g-cancers', api.geneCancers(g.ensembl).then(async (rows) => {
+    whenNear('g-cancers', () => loadOptional('g-cancers', api.geneCancers(g.ensembl).then(async (rows) => {
       // Noms français pour les cancers retenus seulement (une requête Wikidata de taille raisonnable).
       const keep = rows.filter((r) => !isGenericDisease(r.name) && r.score >= 0.4 && !/\bbenign\b/i.test(r.name)).slice(0, 40);
       const named = await api.withFrenchDiseaseNames({ rows: keep });
       return groupCancers(named.rows);
-    }), cancersBlock, my);
-    load('g-dis', 'Open Targets', api.geneDiseases(g.ensembl).then(api.withFrenchDiseaseNames).then((d) => ({ ...d, rows: d.rows.filter((r) => !isGenericDisease(r.name)) })), (d) => scoreList(d.rows, (r) => `#/maladie/${encodeURIComponent(r.id)}`, (r) => r.label || r.name)
-      + (d.count > d.rows.length ? `<p class="muted">${t('{total} maladies ou caractères au total. Les {n} plus liés sont affichés.', { total: nf.format(d.count), n: d.rows.length })}</p>` : ''), my);
-    load('g-drugs', 'Open Targets', withFrenchDrugs(api.targetDrugs(g.ensembl)), drugList, my);
+    }), cancersBlock, my), my);
+    whenNear('g-dis', () => load('g-dis', 'Open Targets', api.geneDiseases(g.ensembl).then(api.withFrenchDiseaseNames).then((d) => ({ ...d, rows: d.rows.filter((r) => !isGenericDisease(r.name)) })), (d) => scoreList(d.rows, (r) => `#/maladie/${encodeURIComponent(r.id)}`, (r) => r.label || r.name)
+      + (d.count > d.rows.length ? `<p class="muted">${t('{total} maladies ou caractères au total. Les {n} plus liés sont affichés.', { total: nf.format(d.count), n: d.rows.length })}</p>` : ''), my), my);
+    whenNear('g-drugs', () => load('g-drugs', 'Open Targets', withFrenchDrugs(api.targetDrugs(g.ensembl)), drugList, my), my);
   } else {
     fill('g-dis', `<p class="muted">${t('Pas d\'identifiant Ensembl pour ce gène.')}</p>`, my);
     fill('g-drugs', `<p class="muted">${t('Pas d\'identifiant Ensembl pour ce gène.')}</p>`, my);
@@ -754,7 +829,10 @@ export async function loadOptional(id, promise, render, my) {
   const el = document.getElementById(id);
   if (!el) return;
   if (html) el.innerHTML = html;
-  else el.closest('.card')?.remove();
+  else {
+    el.closest('.card')?.remove();
+    tocPrune();
+  }
 }
 
 // Cancers liés à un gène : un groupe par organe, avec ses noms de maladies et la force du lien.

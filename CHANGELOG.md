@@ -4,6 +4,16 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.13.0 · 2026-12-23
+
+### Nouveau
+- **Sommaire de la fiche gène** : sous le titre, une ligne de pastilles (Protéine, Activité, Variants, Maladies, Cancers, Médicaments, Aller plus loin) mène directement à la partie voulue. Elle défile sur téléphone et passe sur plusieurs lignes sur ordinateur. Une pastille disparaît quand toutes ses cartes sont vides pour ce gène.
+
+### Plus rapide
+- **Les cartes se chargent quand elles approchent de l'écran.** À l'ouverture de la fiche BRAF, 8 appels aux bases au lieu de 25 ; les cartes du bas partent pendant qu'on lit le haut. Un saut par le sommaire garde la carte visée en haut de l'écran même si les cartes au-dessus se remplissent pendant le saut.
+
+*English: a contents bar on gene pages, and cards that load as they come into view (8 requests at opening instead of 25).*
+
 ## 0.12.0 · 2026-12-06
 
 ### Nouveau
