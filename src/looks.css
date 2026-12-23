@@ -234,6 +234,7 @@ h3 .big { font-size: 1.25rem; }
   .home-search, .search-page > .q-results { display: none; }
   .search-page .examples { display: block !important; }
   .toast { bottom: 24px; }
+  .incident { bottom: 24px; }
   .body-wrap .body { width: min(40vw, 420px); }
 }
 /* Fiches sur deux colonnes quand la place le permet (cartes rangées en colonnes, sans se couper). */

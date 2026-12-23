@@ -4,6 +4,13 @@ Les numéros suivent le principe `majeur.mineur.correctif` : un changement qui a
 
 *Versions follow `major.minor.patch`. Each version is a GitHub release with its own tag, so any of them can be restored.*
 
+## 0.14.0 · 2026-12-23
+
+### Nouveau
+- **Signal de panne.** Quand une base consultée ne répond pas (site arrêté, délai dépassé, erreur du serveur), une pastille d'alerte ambre apparaît en bas à droite, sur toutes les pages. Un toucher ouvre le message : « cBioPortal est en panne », ce que cela change pour les cartes, et qu'il suffit de réessayer plus tard. Après « J'ai compris », la pastille disparaît et ce site n'est plus signalé jusqu'à la prochaine ouverture de l'appli. Un « rien trouvé » d'une base n'est pas compté comme une panne, une coupure de connexion non plus.
+
+*English: an amber incident badge appears when a source site is down; tap to read, "Got it" dismisses it.*
+
 ## 0.13.0 · 2026-12-23
 
 ### Nouveau

@@ -1012,4 +1012,9 @@ export const EN = {
   "Sommaire de la fiche": "Page contents",
   "Activité": "Activity",
   "Variants": "Variants",
+  "Sites en panne : {names}": "Sites down: {names}",
+  "{name} est en panne": "{name} is down",
+  "Ce site ne répond pas en ce moment, ses informations sont donc indisponibles. Les cartes qui en dépendent sont masquées ou incomplètes. Réessayez plus tard : rien n'est perdu.": "This site is not responding right now, so its information is unavailable. Cards that rely on it are hidden or incomplete. Try again later: nothing is lost.",
+  "J'ai compris": "Got it",
+  "Incident : un site ne répond pas. Toucher pour lire.": "Incident: a site is not responding. Tap to read.",
 };

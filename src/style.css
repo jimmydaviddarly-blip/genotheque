@@ -355,3 +355,17 @@ h3 .num { font-size: 0.8rem; color: var(--ink-2); font-weight: 500; }
 .cell-legend { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink-2); margin: 0 0 8px; }
 .cell-legend .lg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--coral); border: 1.5px solid var(--coral); }
 .cell-legend .lg.alt { background: transparent; opacity: 0.7; margin-left: 10px; }
+
+/* Pastille d'incident : un site consulté ne répond pas. Ambre, au-dessus des onglets, jusqu'à lecture. */
+.incident { position: fixed; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.incident svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.incident-btn { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid #ef9f27; background: #faeeda; color: #854f0b; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); order: 2; }
+.incident-btn svg { width: 22px; height: 22px; }
+.incident-btn[aria-expanded="false"] { animation: incident-in 0.4s ease-out; }
+@keyframes incident-in { from { transform: scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .incident-btn[aria-expanded="false"] { animation: none; } }
+.incident-pop { order: 1; width: min(320px, calc(100vw - 32px)); background: #faeeda; color: #412402; border: 1px solid #ef9f27; border-radius: var(--radius); padding: 12px 14px; font-size: 0.9rem; line-height: 1.45; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.incident-pop p { margin: 0 0 8px; }
+.incident-title { display: flex; align-items: center; gap: 8px; color: #633806; }
+.incident-title svg { width: 18px; height: 18px; flex: none; }
+.incident-ok { display: block; margin-left: auto; border: 0; background: #854f0b; color: #fff; font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }

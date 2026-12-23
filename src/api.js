@@ -8,6 +8,7 @@ import { readAtlas } from './atlas.js';
 import { substanceKey } from './drugkey.js';
 import { readDrug, readDrugSearch } from './drugs.js';
 import { readMutations, profileIds } from './tcga.js';
+import { reportOutage } from './incidents.js';
 
 const memo = new Map();
 
@@ -26,7 +27,10 @@ function getJSON(url, opts = {}) {
     return r.json();
   });
   memo.set(key, p);
-  p.catch(() => memo.delete(key));
+  p.catch((err) => {
+    memo.delete(key);
+    reportOutage(url, err);
+  });
   return p;
 }
 
